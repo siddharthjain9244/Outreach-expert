@@ -1,0 +1,61 @@
+import axios from 'axios';
+
+const apiClient = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
+  headers: {
+    'Content-Type': 'application/json'
+  }
+});
+
+apiClient.interceptors.request.use((config) => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : null;
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export const authApi = {
+  signup: (data: FormData) => apiClient.post('/api/auth/signup', data, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
+  login: (email: string, password: string) =>
+    apiClient.post('/api/auth/login', { email, password }),
+  getMe: () => apiClient.get('/api/auth/me'),
+  completeOnboarding: () => apiClient.post('/api/auth/complete-onboarding', {})
+};
+
+export const outreachApi = {
+  generate: (data: { jobUrl?: string; jobDescription?: string; targetRole: string }) =>
+    apiClient.post('/api/outreach/generate', data),
+  getHistory: () => apiClient.get('/api/outreach/history'),
+  getDetail: (id: number) => apiClient.get(`/api/outreach/history/${id}`),
+  delete: (id: number) => apiClient.delete(`/api/outreach/history/${id}`)
+};
+
+export const resumeApi = {
+  upload: (file: File) => {
+    const formData = new FormData();
+    formData.append('resume', file);
+    return apiClient.post('/api/resume/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+  },
+  getMyResume: () => apiClient.get('/api/resume/my-resume'),
+  viewResume: (userId: number) => apiClient.get(`/api/resume/view/${userId}`),
+  deleteResume: () => apiClient.delete('/api/resume/delete'),
+  // Resume profile management
+  getProfile: () => apiClient.get('/api/resume/profile'),
+  getProfileStatus: () => apiClient.get('/api/resume/profile/status'),
+  updateProfile: (data: any) => apiClient.put('/api/resume/profile', data),
+  reparseResume: () => apiClient.post('/api/resume/reparse', {}),
+  uploadNewResume: (file: File) => {
+    const formData = new FormData();
+    formData.append('resume', file);
+    return apiClient.post('/api/resume/upload-new', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+  }
+};
+
+export default apiClient;

@@ -1,0 +1,278 @@
+const axios = require('axios');
+
+// const generateEmail2 = async ({ resume, jobDescription, companyName, targetRole, newsSummary }) => {
+//   try {
+//     console.log('   🤖 Building AI prompt for email generation');
+//     console.log('   📋 Prompt composition:');
+//     console.log(`      - Resume data: ${resume ? resume.length + ' chars' : 'None'}`);
+//     console.log(`      - Target role: "${targetRole}"`);
+//     console.log(`      - Job description: ${jobDescription ? jobDescription.length + ' chars' : 'None'}`);
+//     console.log(`      - Company news: ${newsSummary ? newsSummary.length + ' chars' : 'None'}`);
+
+//     const prompt = `You are an expert cold email writer for tech job seekers. Generate a personalized, concise recruiter cold email.
+
+// Resume:
+// ${resume || 'No resume provided'}
+
+// Target Role: ${targetRole || 'Not specified'}
+
+// Job Description:
+// ${jobDescription || 'No job description provided'}
+
+// Recent Company News:
+// ${newsSummary || 'No recent news available'}
+
+// Instructions:
+// 1. Write a professional cold email (150-200 words)
+// 2. Reference the role and company
+// 3. Naturally incorporate 1-2 company news items if available
+// 4. Be concise, natural, and personalized
+// 5. Respond ONLY with JSON in this exact format:
+// {
+//   "subject": "Your email subject here",
+//   "body": "Your email body here"
+// }`;
+
+//     console.log('   ⏳ Sending request to OpenAI API (gpt-4o-mini model)');
+
+//     const response = await axios.post(
+//       'https://api.openai.com/v1/chat/completions',
+//       {
+//         model: 'gpt-4o-mini',
+//         messages: [
+//           { role: 'system', content: 'You are a professional cold email writer. Always respond with valid JSON only.' },
+//           { role: 'user', content: prompt }
+//         ],
+//         temperature: 0.7
+//       },
+//       {
+//         headers: {
+//           'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
+//           'Content-Type': 'application/json'
+//         },
+//         timeout: 30000
+//       }
+//     );
+
+//     console.log('   ✅ OpenAI API response received');
+//     console.log(`   📊 API Response Status: ${response.status}`);
+//     console.log(`   🔢 Tokens used - Prompt: ${response.data.usage.prompt_tokens}, Completion: ${response.data.usage.completion_tokens}, Total: ${response.data.usage.total_tokens}`);
+
+//     const content = response.data.choices[0].message.content;
+//     console.log(`   📝 Raw response content length: ${content.length} characters`);
+//     console.log(`   📋 First 150 chars: ${content.substring(0, 150)}...`);
+
+//     console.log('   🧹 Parsing JSON from response...');
+//     const jsonMatch = content.match(/\{[\s\S]*\}/);
+
+//     if (!jsonMatch) {
+//       console.log('   ❌ No JSON found in response');
+//       throw new Error('Invalid JSON response from OpenAI');
+//     }
+
+//     console.log('   ✅ JSON extracted from response');
+
+//     const parsed = JSON.parse(jsonMatch[0]);
+//     console.log('   ✅ JSON parsing successful');
+
+//     const subject = parsed.subject || 'Collaboration Opportunity';
+//     const body = parsed.body || 'Email generation failed';
+
+//     console.log(`   📧 Email Subject: "${subject}"`);
+//     console.log(`   📬 Email Body Length: ${body.length} characters`);
+//     console.log(`   ✅ Email generation successful`);
+
+//     return {
+//       subject,
+//       body
+//     };
+//   } catch (err) {
+//     console.error('   ❌ AI GENERATION ERROR:', err.message);
+//     console.error('   Stack:', err.stack);
+//     throw new Error('Failed to generate email: ' + err.message);
+//   }
+// };
+
+// const axios = require('axios');
+
+const generateEmail = async ({
+  resume,
+  jobDescription,
+  companyName,
+  targetRole,
+  newsSummary
+}) => {
+  try {
+    console.log('   🤖 Building AI prompt for email generation');
+    console.log('   📋 Prompt composition:');
+    console.log(`      - Resume data: ${resume ? resume.length + ' chars' : 'None'}`);
+    console.log(`      - Company: "${companyName || 'Not specified'}"`);
+    console.log(`      - Target role: "${targetRole || 'Not specified'}"`);
+    console.log(`      - Job description: ${jobDescription ? jobDescription.length + ' chars' : 'None'}`);
+    console.log(`      - Company news: ${newsSummary ? newsSummary.length + ' chars' : 'None'}`);
+
+    const prompt = `
+You are an expert job outreach assistant helping software engineers write highly personalized cold emails to recruiters, hiring managers, and engineering leaders.
+
+Write a cold outreach email that is:
+- concise
+- natural
+- professional
+- personalized
+- non-generic
+- likely to get recruiter response
+
+CANDIDATE PROFILE:
+${resume || 'No resume provided'}
+
+TARGET ROLE:
+${targetRole || 'Not specified'}
+
+TARGET COMPANY:
+${companyName || 'Not specified'}
+
+JOB DESCRIPTION:
+${jobDescription || 'No job description provided'}
+
+RECENT COMPANY NEWS:
+${newsSummary || 'No recent news available'}
+
+EMAIL REQUIREMENTS:
+
+1. Generate a concise email subject (max 8 words)
+
+Good examples:
+- Interested in Backend Engineer Role
+- Application for ${targetRole || 'Open Role'}
+- Backend Engineer | 3+ YOE
+
+2. Email body should be 160-200 words maximum.
+
+3. Email structure:
+- greeting
+- short self introduction
+- strongest relevant experience/skills
+- why company/role is interesting
+- mention 1 company news item if relevant
+- polite CTA
+- professional signoff
+
+4. Tone:
+- confident but humble
+- professional but human
+- concise
+
+5. Avoid:
+- "Hope you are doing well"
+- "I came across this amazing opportunity"
+- overly formal language
+- buzzword stuffing
+- fake excitement
+
+6. Personalization priority:
+Priority 1: role fit
+Priority 2: candidate experience
+Priority 3: company/news relevance
+
+7. If no company news exists:
+skip naturally.
+
+8. Never invent experience or skills not present in candidate profile.
+
+9. Return ONLY valid JSON in EXACT format:
+
+{
+  "subject": "string",
+  "body": "string"
+}
+`;
+
+    console.log('   ⏳ Sending request to OpenAI API (gpt-4o-mini model)');
+
+    const response = await axios.post(
+      'https://api.openai.com/v1/chat/completions',
+      {
+        model: 'gpt-4o-mini',
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content: `
+You are a professional recruiter outreach email writer.
+
+Rules:
+- Always return valid JSON only
+- No markdown
+- No code fences
+- No explanations
+- No extra fields
+- Output must be parseable JSON
+`
+          },
+          {
+            role: 'user',
+            content: prompt
+          }
+        ],
+        temperature: 0.7,
+        max_tokens: 700
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: 30000
+      }
+    );
+
+    console.log('   ✅ OpenAI API response received');
+    console.log(`   📊 API Response Status: ${response.status}`);
+
+    if (response.data.usage) {
+      console.log(
+        `   🔢 Tokens used - Prompt: ${response.data.usage.prompt_tokens}, Completion: ${response.data.usage.completion_tokens}, Total: ${response.data.usage.total_tokens}`
+      );
+    }
+
+    const content = response.data.choices?.[0]?.message?.content;
+
+    if (!content) {
+      throw new Error('Empty response from OpenAI');
+    }
+
+    console.log(`   📝 Raw response length: ${content.length} chars`);
+
+    let parsed;
+    try {
+      parsed = JSON.parse(content);
+      console.log('   ✅ JSON parsing successful');
+    } catch (parseError) {
+      console.error('   ❌ JSON parse failed:', parseError.message);
+      throw new Error('Invalid JSON response from OpenAI');
+    }
+
+    const subject = parsed.subject?.trim() || 'Collaboration Opportunity';
+    const body = parsed.body?.trim() || 'Email generation failed';
+
+    console.log(`   📧 Email Subject: "${subject}"`);
+    console.log(`   📬 Email Body Length: ${body.length} chars`);
+    console.log('   ✅ Email generation successful');
+
+    return {
+      subject,
+      body
+    };
+  } catch (err) {
+    console.error('   ❌ AI GENERATION ERROR:', err.message);
+
+    if (err.response) {
+      console.error('   Response status:', err.response.status);
+      console.error('   Response data:', err.response.data);
+    }
+
+    throw new Error('Failed to generate email: ' + err.message);
+  }
+};
+
+module.exports = { generateEmail };
