@@ -27,13 +27,19 @@ export default function ParsingLoader({ status, error, onRetry }: ParsingLoaderP
 
     if (status === 'uploading') {
       setActiveStep(0);
-    } else if (status === 'parsing') {
+      return;
+    }
+
+    if (status === 'parsing') {
       // Animate through parsing steps
       const interval = setInterval(() => {
         setActiveStep(prev => (prev < steps.length - 1 ? prev + 1 : prev));
       }, 1500);
       return () => clearInterval(interval);
     }
+
+    // status === 'failed' or other cases
+    return;
   }, [status]);
 
   return (

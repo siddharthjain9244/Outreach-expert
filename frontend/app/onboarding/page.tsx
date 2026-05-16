@@ -14,7 +14,7 @@ export default function OnboardingPage() {
   const { user, loading: authLoading } = useAuth();
   const [status, setStatus] = useState<Status>('uploading');
   const [error, setError] = useState<string | null>(null);
-  const [pollCount, setPollCount] = useState(0);
+  const [, setPollCount] = useState(0);
 
   useEffect(() => {
     // Redirect if not authenticated

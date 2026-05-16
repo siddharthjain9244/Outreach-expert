@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { resumeApi } from '@/lib/api';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
@@ -12,7 +11,6 @@ interface ResumeInfo {
 }
 
 export default function ResumeManagementPage() {
-  const router = useRouter();
   const [resumeInfo, setResumeInfo] = useState<ResumeInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);

@@ -142,7 +142,7 @@ export default function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {history.map((record, idx) => (
+                    {history.map((record) => (
                       <tr
                         key={record.id}
                         className="hover:bg-gradient-to-r hover:from-blue-50 hover:to-cyan-50 dark:hover:from-slate-700 dark:hover:to-slate-700 transition-colors duration-200 border-b border-slate-100 dark:border-slate-700"

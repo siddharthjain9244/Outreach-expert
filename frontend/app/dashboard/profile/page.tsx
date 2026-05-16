@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { resumeApi } from '@/lib/api';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
@@ -50,18 +49,7 @@ interface ResumeData {
   createdAt: string;
 }
 
-const safeJsonParse = (value: any) => {
-  if (!value) return null;
-  if (typeof value === 'object') return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return null;
-  }
-};
-
 export default function ProfilePage() {
-  const router = useRouter();
   const [profileData, setProfileData] = useState<ResumeData | null>(null);
   const [editedData, setEditedData] = useState<ResumeData | null>(null);
   const [loading, setLoading] = useState(true);
