@@ -50,14 +50,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, password: string) => {
     const { data } = await authApi.login(email, password);
     setToken(data.token);
-    setUser({ email });
+    try {
+      await refreshUser();
+    } catch {
+      setUser({ email });
+    }
   };
 
   const signup = async (formData: FormData) => {
     const { data } = await authApi.signup(formData);
     setToken(data.token);
-    const email = formData.get('email') as string;
-    setUser({ email });
+    try {
+      await refreshUser();
+    } catch {
+      const email = formData.get('email') as string;
+      setUser({ email });
+    }
   };
 
   const logout = () => {
