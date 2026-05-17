@@ -100,7 +100,8 @@ const generateEmail = async ({
   jobDescription,
   companyName,
   targetRole,
-  newsSummary
+  newsSummary,
+  jobUrl
 }) => {
   try {
     console.log('   🤖 Building AI prompt for email generation');
@@ -108,6 +109,7 @@ const generateEmail = async ({
     console.log(`      - Resume data: ${resume ? resume.length + ' chars' : 'None'}`);
     console.log(`      - Company: "${companyName || 'Not specified'}"`);
     console.log(`      - Target role: "${targetRole || 'Not specified'}"`);
+    console.log(`      - Job URL: ${jobUrl ? jobUrl.substring(0, 50) + '...' : 'Not provided'}`);
     console.log(`      - Job description: ${jobDescription ? jobDescription.length + ' chars' : 'None'}`);
     console.log(`      - Company news: ${newsSummary ? newsSummary.length + ' chars' : 'None'}`);
 
@@ -131,6 +133,9 @@ ${targetRole || 'Not specified'}
 TARGET COMPANY:
 ${companyName || 'Not specified'}
 
+JOB URL (For Reference):
+${jobUrl || 'No job URL provided'}
+
 JOB DESCRIPTION:
 ${jobDescription || 'No job description provided'}
 
@@ -151,35 +156,56 @@ Good examples:
 3. Email structure:
 - greeting
 - short self introduction
-- strongest relevant experience/skills
+- strongest relevant experience/skills that match the job posting
+- reference to the specific job/role (mention the job URL or position title naturally)
 - why company/role is interesting
 - mention 1 company news item if relevant
-- polite CTA
-- professional signoff
+- polite CTA with job URL reference
+- professional signoff with contact details
+  - Include full name
+  - Include phone number if available
+  - Include LinkedIn URL if available (as clickable link or full URL)
+
+4. Job URL Reference (IMPORTANT):
+${jobUrl ? `- Job posting URL: ${jobUrl}\n- Include this URL in the email for recruiter reference\n- Add it naturally in CTA or closing remarks` : '- No job URL available, reference the role based on job description'}
+- This helps recruiter understand which position you are applying for
 
 4. Tone:
 - confident but humble
 - professional but human
 - concise
 
-5. Avoid:
+5. Signature Block:
+- Must include candidate name
+- Add phone number if available
+- If LinkedIn URL exists, include it in signature (e.g., "LinkedIn: [URL]" or as a plain URL)
+- Keep signature concise and professional
+- This helps recruiters reach out directly through preferred channels
+
+6. Avoid:
 - "Hope you are doing well"
 - "I came across this amazing opportunity"
 - overly formal language
 - buzzword stuffing
 - fake excitement
 
-6. Personalization priority:
+7. Job URL in Email:
+${jobUrl ? `- MUST include the job URL: ${jobUrl}
+- Include it in the call-to-action or closing remarks
+- Format: "Looking forward to discussing how I can contribute to this role: ${jobUrl}"
+- This is critical for recruiter reference` : '- Reference the job posting naturally if job URL is not available'}
+
+8. Personalization priority:
 Priority 1: role fit
 Priority 2: candidate experience
 Priority 3: company/news relevance
 
-7. If no company news exists:
+9. If no company news exists:
 skip naturally.
 
-8. Never invent experience or skills not present in candidate profile.
+10. Never invent experience or skills not present in candidate profile.
 
-9. Return ONLY valid JSON in EXACT format:
+11. Return ONLY valid JSON in EXACT format:
 
 {
   "subject": "string",

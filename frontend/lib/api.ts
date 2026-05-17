@@ -58,4 +58,27 @@ export const resumeApi = {
   }
 };
 
+export const gmailApi = {
+  saveConfig: (data: { clientId: string; clientSecret: string }) =>
+    apiClient.post('/api/gmail/save-config', data),
+
+  getAuthUrl: () =>
+    apiClient.get<{ authUrl: string }>('/api/gmail/auth-url'),
+
+  getStatus: () =>
+    apiClient.get<{
+      connected: boolean;
+      gmailEmail?: string;
+      accessTokenExpiresAt?: string;
+      refreshTokenExpiresAt?: string;
+      hasCredentials: boolean;
+    }>('/api/gmail/status'),
+
+  sendEmail: (data: { to: string; subject: string; body: string; outreachId?: number }) =>
+    apiClient.post('/api/gmail/send', data),
+
+  deleteIntegration: () =>
+    apiClient.post('/api/gmail/delete', {}),
+};
+
 export default apiClient;

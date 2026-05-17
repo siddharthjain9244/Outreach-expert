@@ -3,8 +3,8 @@
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
+import Sidebar from '@/components/Sidebar';
+import DashboardNavbar from '@/components/DashboardNavbar';
 
 export default function DashboardLayout({
   children
@@ -15,38 +15,28 @@ export default function DashboardLayout({
   const { user, loading } = useAuth();
 
   useEffect(() => {
-    if (!loading) {
-      if (!user) {
-        router.push('/login');
-      } else if (!user.onboarding_completed) {
-        router.push('/onboarding');
-      }
+    if (!loading && !user) {
+      router.push('/login');
     }
   }, [user, loading, router]);
 
-  if (loading) {
-    return (
-      <>
-        <Navbar />
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
+      {loading ? (
+        <div className="flex items-center justify-center h-screen">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         </div>
-        <Footer />
-      </>
-    );
-  }
-
-  if (!user) {
-    return null;
-  }
-
-  return (
-    <>
-      <Navbar />
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-        {children}
-      </div>
-      <Footer />
-    </>
+      ) : (
+        <>
+          <Sidebar />
+          <DashboardNavbar />
+          <main className="lg:ml-64 pt-20 pb-12">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              {children}
+            </div>
+          </main>
+        </>
+      )}
+    </div>
   );
 }

@@ -144,6 +144,7 @@ export default function GeneratePage() {
                 body={generated.emailBody}
                 onRegenerate={handleRegenerate}
                 regenerating={regenerating}
+                outreachId={generated.id}
               />
             </div>
           )}

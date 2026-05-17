@@ -14,7 +14,7 @@ const initializeDatabase = async () => {
       database: process.env.DB_NAME || 'coldreach'
     });
 
-    const sqlPath = path.join(__dirname, 'init-db.sql');
+    const sqlPath = path.join(__dirname, 'init-sql1.sql');
     const sql = await fs.readFile(sqlPath, 'utf-8');
 
     const statements = sql.split(';').filter(stmt => stmt.trim());

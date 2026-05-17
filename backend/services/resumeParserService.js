@@ -131,12 +131,14 @@ Instructions:
 - skills should be an array of skill strings
 - projects should include title, description, and technologiesUsed (as arrays) and description should Format as bullet points separated by newline
 - links should include URLs for linkedin, github, portfolio, etc.
+- Extract phone number in format: +1-234-567-8900 or (234) 567-8900 or similar valid format
 - If a field is missing, use empty string for strings, empty array for arrays
 - Return ONLY the JSON object, no additional text
 
 Return ONLY this JSON structure:
 {
   "userName": "",
+  "phone": "",
   "currentRole": "",
   "currentCompany": "",
   "yearsOfExperience": "",

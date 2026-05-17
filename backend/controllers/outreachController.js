@@ -160,7 +160,7 @@ const generateOutreach = async (req, res) => {
     let resumeContent = '';
     try {
       const [profiles] = await pool.query(
-        'SELECT full_name, current_role, current_company, years_of_experience, education, job_history, skills, projects, achievements, links FROM resume_profiles WHERE user_id = ?',
+        'SELECT full_name, phone, current_role, current_company, years_of_experience, education, job_history, skills, projects, achievements, links FROM resume_profiles WHERE user_id = ?',
         [userId]
       );
 
@@ -186,12 +186,24 @@ const generateOutreach = async (req, res) => {
         const skills = safeJsonParse(profile.skills) || [];
         const projects = safeJsonParse(profile.projects) || [];
         const achievements = safeJsonParse(profile.achievements) || [];
+        const links = safeJsonParse(profile.links) || {};
 
         // Format profile data as resume text
         let formattedProfile = '';
 
         if (profile.full_name) {
           formattedProfile += `NAME: ${profile.full_name}\n`;
+        }
+
+        if (profile.phone) {
+          formattedProfile += `PHONE: ${profile.phone}\n`;
+        }
+
+        if (links.linkedin || links.github || links.portfolio) {
+          formattedProfile += `PROFILE LINKS:\n`;
+          if (links.linkedin) formattedProfile += `- LinkedIn: ${links.linkedin}\n`;
+          if (links.github) formattedProfile += `- GitHub: ${links.github}\n`;
+          if (links.portfolio) formattedProfile += `- Portfolio: ${links.portfolio}\n`;
         }
 
         if (profile.current_role || profile.current_company) {
@@ -273,7 +285,8 @@ const generateOutreach = async (req, res) => {
       jobDescription: refinedJobDescription,
       companyName,
       targetRole,
-      newsSummary
+      newsSummary,
+      jobUrl: jobUrl || null
     });
 
     console.log(`✅ Email generated successfully`);

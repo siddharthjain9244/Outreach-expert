@@ -49,12 +49,13 @@ const triggerResumeParsingAsync = async (resumeUrl, userId) => {
 
     await pool.query(
       `UPDATE resume_profiles
-       SET full_name = ?, current_role = ?, current_company = ?, years_of_experience = ?,
+       SET full_name = ?, phone = ?, current_role = ?, current_company = ?, years_of_experience = ?,
            education = ?, job_history = ?, skills = ?, projects = ?, achievements = ?, links = ?,
            parsing_status = 'completed', last_parsed_at = NOW(), parsing_error = NULL
        WHERE user_id = ?`,
       [
         parsedData.userName,
+        parsedData.phone || null,
         parsedData.currentRole,
         parsedData.currentCompany,
         parsedData.yearsOfExperience,
@@ -97,6 +98,7 @@ const getProfile = async (req, res) => {
     const profileData = {
       id: profile.id,
       userName: profile.full_name,
+      phone: profile.phone,
       currentRole: profile.current_role,
       currentCompany: profile.current_company,
       yearsOfExperience: profile.years_of_experience,
@@ -146,6 +148,7 @@ const updateProfile = async (req, res) => {
     const userId = req.user.userId;
     const {
       userName,
+      phone,
       currentRole,
       currentCompany,
       yearsOfExperience,
@@ -159,12 +162,13 @@ const updateProfile = async (req, res) => {
 
     const [result] = await pool.query(
       `UPDATE resume_profiles
-       SET full_name = ?, current_role = ?, current_company = ?, years_of_experience = ?,
+       SET full_name = ?, phone = ?, current_role = ?, current_company = ?, years_of_experience = ?,
            education = ?, job_history = ?, skills = ?, projects = ?, achievements = ?, links = ?,
            updated_at = NOW()
        WHERE user_id = ?`,
       [
         userName || null,
+        phone || null,
         currentRole || null,
         currentCompany || null,
         yearsOfExperience || null,

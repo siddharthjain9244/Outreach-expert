@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useAuth } from '@/context/AuthContext';
 import { useEffect, useState } from 'react';
-import { outreachApi } from '@/lib/api';
-import ProfileCard from '@/components/ProfileCard';
+import { motion } from 'framer-motion';
+import { useAuth } from '@/context/AuthContext';
+import { outreachApi, gmailApi, resumeApi } from '@/lib/api';
+import { Send, CheckCircle2, AlertCircle } from 'lucide-react';
+import ResumeCard from '@/components/ResumeCard';
 
 interface OutreachRecord {
   id: number;
@@ -14,182 +16,248 @@ interface OutreachRecord {
   created_at: string;
 }
 
+interface GmailStatus {
+  connected: boolean;
+  gmailEmail?: string;
+}
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+      delayChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 10 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+};
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const [history, setHistory] = useState<OutreachRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [gmailStatus, setGmailStatus] = useState<GmailStatus | null>(null);
+  const [resumeUrl, setResumeUrl] = useState<string | null>(null);
+  const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
-  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
-    const fetchHistory = async () => {
+    const fetchData = async () => {
+      setLoading(true);
       try {
-        const { data } = await outreachApi.getHistory();
-        setHistory(data);
+        // Fetch outreach history
+        try {
+          const historyRes = await outreachApi.getHistory();
+          setHistory(historyRes.data || []);
+        } catch (err) {
+          console.error('Failed to fetch history:', err);
+        }
+
+        // Fetch gmail status
+        try {
+          const gmailRes = await gmailApi.getStatus();
+          setGmailStatus(gmailRes.data || null);
+        } catch (err) {
+          console.error('Failed to fetch Gmail status:', err);
+        }
+
+        // Fetch resume with signed URL - CORRECT API RESPONSE FORMAT
+        try {
+          const resumeRes = await resumeApi.getMyResume();
+          console.log('Resume response:', resumeRes.data);
+          if (resumeRes.data?.user?.resumeUrl) {
+            setResumeUrl(resumeRes.data.user.resumeUrl);
+            setSignedUrl(resumeRes.data.user.signedUrl);
+          }
+        } catch (err) {
+          console.error('Failed to fetch resume:', err);
+        }
       } catch (err) {
-        console.error('Failed to fetch history:', err);
+        console.error('Error fetching dashboard data:', err);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchHistory();
+    fetchData();
   }, []);
 
-  const handleDelete = async (id: number, companyName: string) => {
-    if (!confirm(`Are you sure you want to delete the outreach record for ${companyName}? This action cannot be undone.`)) {
-      return;
-    }
-
-    setDeleting(id);
-    setDeleteError('');
-
+  const handleDeleteGmail = async () => {
+    if (!confirm('Disconnect Gmail? This will revoke access to your Gmail account.')) return;
+    setDeleting(-1);
     try {
-      await outreachApi.delete(id);
-      // Remove from list
-      setHistory(history.filter(record => record.id !== id));
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.error || 'Failed to delete outreach record';
-      setDeleteError(errorMsg);
-      console.error('Error deleting outreach:', err);
+      await gmailApi.deleteIntegration();
+      setGmailStatus(null);
+    } catch (err) {
+      console.error('Error disconnecting Gmail:', err);
     } finally {
       setDeleting(null);
     }
   };
 
+  const recentRecords = history.slice(0, 5);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="space-y-8">
-        {/* Welcome Section */}
-        <div className="relative bg-gradient-to-r from-blue-600 via-cyan-600 to-blue-600 dark:from-blue-900 dark:via-cyan-900 dark:to-blue-900 rounded-2xl shadow-2xl p-8 overflow-hidden">
-          {/* Decorative elements */}
-          <div className="absolute -top-40 -right-40 w-80 h-80 bg-white rounded-full mix-blend-multiply filter blur-3xl opacity-10"></div>
-          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-cyan-400 rounded-full mix-blend-multiply filter blur-3xl opacity-10"></div>
+    <motion.div
+      className="space-y-8"
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+    >
+      {/* Welcome Hero with User Greeting */}
+      <motion.section variants={itemVariants} className="py-4">
+        <h1 className="text-5xl font-bold text-slate-900 dark:text-white mb-2">
+          Hi {user?.name || 'there'}
+        </h1>
+        <p className="text-lg text-slate-600 dark:text-slate-400 mb-6">
+          Generate personalized cold emails and connect with your next opportunity.
+        </p>
+      </motion.section>
 
-          <div className="relative z-10">
-            <h1 className="text-4xl font-black text-white mb-2">
-              ✨ Welcome back, {user?.name || 'User'}!
-            </h1>
-            <p className="text-blue-100 text-lg mb-8 max-w-2xl">
-              You're all set to generate personalized cold emails that actually get responses. Let's land you an interview!
-            </p>
-            <Link
-              href="/dashboard/generate"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-white text-blue-600 font-bold rounded-lg hover:shadow-2xl hover:shadow-white/20 transition-all duration-300 hover:scale-105"
-            >
-              <span>✨ Generate Email Now</span>
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-              </svg>
-            </Link>
-          </div>
+      {/* Engagement Stats */}
+      <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Total Emails Sent</p>
+          <p className="text-4xl font-bold text-slate-900 dark:text-white mt-2">{history.length}</p>
         </div>
+        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-400">This Week</p>
+          <p className="text-4xl font-bold text-slate-900 dark:text-white mt-2">
+            {history.filter(r => {
+              const date = new Date(r.created_at);
+              const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+              return date > weekAgo;
+            }).length}
+          </p>
+        </div>
+        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Companies Targeted</p>
+          <p className="text-4xl font-bold text-slate-900 dark:text-white mt-2">
+            {new Set(history.map(r => r.company_name)).size}
+          </p>
+        </div>
+      </motion.div>
 
-        {/* Profile Section */}
-        <ProfileCard />
+      {/* Resume & Gmail Setup */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Resume Card with Download/Upload/Delete */}
+        <motion.div variants={itemVariants}>
+          <ResumeCard
+            resumeUrl={resumeUrl || undefined}
+            signedUrl={signedUrl || undefined}
+            onResumeUpdated={() => window.location.reload()}
+          />
+        </motion.div>
 
-        {/* Outreach History */}
-        <div>
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h2 className="text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <span>📧</span> Your Outreach History
-              </h2>
-              <p className="text-slate-600 dark:text-slate-400 mt-1">View and manage all your generated emails</p>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="flex justify-center items-center h-40">
-              <div className="space-y-3 text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-200 dark:border-slate-700 border-t-blue-600 mx-auto"></div>
-                <p className="text-slate-600 dark:text-slate-400">Loading your emails...</p>
-              </div>
-            </div>
-          ) : history.length === 0 ? (
-            <div className="bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-slate-800 dark:to-slate-700 rounded-2xl border-2 border-dashed border-blue-200 dark:border-slate-600 p-12 text-center">
-              <div className="text-5xl mb-4">🚀</div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No emails yet!</h3>
-              <p className="text-slate-600 dark:text-slate-400 mb-6 max-w-md mx-auto">
-                Start generating your first personalized cold email to recruiters. It takes less than 2 minutes!
-              </p>
-              <Link
-                href="/dashboard/generate"
-                className="inline-flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold rounded-lg hover:shadow-lg transition-all"
-              >
-                <span>✨ Generate Your First Email</span>
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                </svg>
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {deleteError && (
-                <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                  <p className="text-red-800 dark:text-red-300 text-sm font-semibold">{deleteError}</p>
+        {/* Gmail Integration Card */}
+        {gmailStatus !== undefined && (
+          <motion.div variants={itemVariants} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-lg p-6">
+            <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+              <span>📧</span> Gmail Integration
+            </h3>
+            <div className="bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-700 dark:to-slate-600 rounded-lg p-4 border border-slate-200 dark:border-slate-600 mb-4">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3 flex-1">
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white">📧</div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {gmailStatus?.connected ? 'Gmail Connected' : 'Gmail Not Connected'}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                      {gmailStatus?.connected ? `Connected as ${gmailStatus.gmailEmail}` : 'Connect to send emails directly'}
+                    </p>
+                  </div>
                 </div>
-              )}
-              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
-                <table className="w-full">
-                  <thead className="bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-700 dark:to-slate-600 border-b-2 border-slate-200 dark:border-slate-700">
-                    <tr>
-                      <th className="px-6 py-4 text-left text-sm font-bold text-slate-900 dark:text-white">🏢 Company</th>
-                      <th className="px-6 py-4 text-left text-sm font-bold text-slate-900 dark:text-white">💼 Role</th>
-                      <th className="px-6 py-4 text-left text-sm font-bold text-slate-900 dark:text-white">📧 Subject</th>
-                      <th className="px-6 py-4 text-left text-sm font-bold text-slate-900 dark:text-white">📅 Date</th>
-                      <th className="px-6 py-4 text-center text-sm font-bold text-slate-900 dark:text-white">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {history.map((record) => (
-                      <tr
-                        key={record.id}
-                        className="hover:bg-gradient-to-r hover:from-blue-50 hover:to-cyan-50 dark:hover:from-slate-700 dark:hover:to-slate-700 transition-colors duration-200 border-b border-slate-100 dark:border-slate-700"
-                      >
-                        <td className="px-6 py-4 text-sm font-semibold text-slate-900 dark:text-white">{record.company_name}</td>
-                        <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{record.role}</td>
-                        <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400 truncate max-w-xs">{record.email_subject}</td>
-                        <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                          {new Date(record.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          <div className="flex items-center justify-center gap-2">
-                            <Link
-                              href={`/dashboard/generate?id=${record.id}`}
-                              className="inline-flex items-center gap-1 px-3 py-1 bg-gradient-to-r from-blue-500 to-cyan-500 text-white text-xs font-bold rounded-lg hover:shadow-lg transition-all"
-                            >
-                              👁️ View
-                            </Link>
-                            <button
-                              onClick={() => handleDelete(record.id, record.company_name)}
-                              disabled={deleting === record.id}
-                              className={`inline-flex items-center gap-1 px-3 py-1 text-white text-xs font-bold rounded-lg transition-all ${
-                                deleting === record.id
-                                  ? 'bg-slate-400 cursor-not-allowed'
-                                  : 'bg-gradient-to-r from-red-500 to-pink-500 hover:shadow-lg hover:shadow-red-500/30'
-                              }`}
-                            >
-                              {deleting === record.id ? (
-                                <>
-                                  <div className="animate-spin rounded-full h-3 w-3 border-2 border-white border-t-transparent"></div>
-                                  Deleting...
-                                </>
-                              ) : (
-                                <>🗑️ Delete</>
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                {gmailStatus?.connected ? (
+                  <CheckCircle2 size={24} className="text-emerald-500 flex-shrink-0" />
+                ) : (
+                  <AlertCircle size={24} className="text-amber-500 flex-shrink-0" />
+                )}
               </div>
             </div>
+            <div className="flex gap-2">
+              <Link
+                href="/dashboard/gmail"
+                className="flex-1 px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-bold rounded-lg transition-all text-center"
+              >
+                {gmailStatus?.connected ? 'Manage' : 'Connect'}
+              </Link>
+              {gmailStatus?.connected && (
+                <button
+                  onClick={handleDeleteGmail}
+                  disabled={deleting === -1}
+                  className="px-4 py-2 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-900/50 disabled:opacity-50 text-red-700 dark:text-red-400 font-bold rounded-lg transition-all"
+                >
+                  🗑️
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </div>
+
+      {/* Recent Outreach Activity */}
+      <motion.section variants={itemVariants}>
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Recent Outreach</h2>
+          {history.length > 5 && (
+            <Link href="/dashboard/history" className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium">
+              View all →
+            </Link>
           )}
         </div>
-      </div>
-    </div>
+
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+          </div>
+        ) : history.length === 0 ? (
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-12 text-center">
+            <p className="text-5xl mb-4">📭</p>
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No outreach yet</h3>
+            <p className="text-slate-600 dark:text-slate-400 mb-6">Start by generating your first personalized cold email</p>
+            <Link
+              href="/dashboard/generate"
+              className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold rounded-lg hover:shadow-lg transition-all"
+            >
+              <Send size={18} />
+              Generate Outreach
+            </Link>
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-sm">
+            <table className="w-full">
+              <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
+                <tr>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900 dark:text-white">Company</th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900 dark:text-white">Role</th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-slate-900 dark:text-white">Date</th>
+                  <th className="px-6 py-4 text-right text-sm font-semibold text-slate-900 dark:text-white">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                {recentRecords.map((record) => (
+                  <tr key={record.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                    <td className="px-6 py-4 text-sm font-semibold text-slate-900 dark:text-white">{record.company_name}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{record.role}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{new Date(record.created_at).toLocaleDateString()}</td>
+                    <td className="px-6 py-4 text-right">
+                      <Link href={`/dashboard/generate?id=${record.id}`} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-semibold text-sm">
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </motion.section>
+    </motion.div>
   );
 }

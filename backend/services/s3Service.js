@@ -66,6 +66,24 @@ const deleteResume = async (s3Key) => {
   }
 };
 
+// Download resume file as buffer (for email attachment)
+const downloadResumeBuffer = async (s3Key) => {
+  const params = {
+    Bucket: process.env.AWS_S3_BUCKET,
+    Key: s3Key
+  };
+
+  try {
+    console.log(`📥 Downloading resume from S3: ${s3Key}`);
+    const data = await s3.getObject(params).promise();
+    console.log(`✅ Resume downloaded successfully (${data.Body.length} bytes)`);
+    return data.Body;
+  } catch (err) {
+    console.error(`❌ S3 download error: ${err.message}`);
+    throw new Error(`Failed to download resume from S3: ${err.message}`);
+  }
+};
+
 const getContentType = (fileName) => {
   const ext = path.extname(fileName).toLowerCase();
   const mimeTypes = {
@@ -76,4 +94,4 @@ const getContentType = (fileName) => {
   return mimeTypes[ext] || 'application/octet-stream';
 };
 
-module.exports = { uploadResume, getResumeUrl, deleteResume };
+module.exports = { uploadResume, getResumeUrl, deleteResume, downloadResumeBuffer };

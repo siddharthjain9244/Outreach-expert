@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import { resumeApi } from '@/lib/api';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
+import ResumeCard from '@/components/ResumeCard';
 
 interface ResumeData {
   id: number;
   userName: string;
+  phone?: string;
   currentRole: string;
   currentCompany: string;
   yearsOfExperience: string;
@@ -56,6 +58,10 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [resumeUrl, setResumeUrl] = useState<string | null>(null);
+  const [signedUrl, setSignedUrl] = useState<string | null>(null);
+  const [showPhonePrompt, setShowPhonePrompt] = useState(false);
+  const [phoneInput, setPhoneInput] = useState('');
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     personal: true,
     education: false,
@@ -73,6 +79,22 @@ export default function ProfilePage() {
         const { data } = await resumeApi.getProfile();
         setProfileData(data);
         setEditedData(data);
+
+        // Show phone prompt if phone is not set
+        if (!data.phone) {
+          setShowPhonePrompt(true);
+        }
+
+        // Fetch resume URL
+        try {
+          const resumeRes = await resumeApi.getMyResume();
+          if (resumeRes.data?.user?.resumeUrl) {
+            setResumeUrl(resumeRes.data.user.resumeUrl);
+            setSignedUrl(resumeRes.data.user.signedUrl);
+          }
+        } catch (err) {
+          console.warn('Failed to fetch resume:', err);
+        }
       } catch (err: any) {
         console.error('Failed to fetch profile:', err);
         setError('Failed to load profile data');
@@ -83,6 +105,14 @@ export default function ProfilePage() {
 
     fetchProfile();
   }, []);
+
+  const handlePhoneSubmit = () => {
+    if (phoneInput.trim() && editedData) {
+      setEditedData({ ...editedData, phone: phoneInput.trim() });
+      setShowPhonePrompt(false);
+      setPhoneInput('');
+    }
+  };
 
   const toggleSection = (section: string) => {
     setExpandedSections(prev => ({
@@ -101,6 +131,7 @@ export default function ProfilePage() {
 
       await resumeApi.updateProfile({
         userName: editedData.userName,
+        phone: editedData.phone,
         currentRole: editedData.currentRole,
         currentCompany: editedData.currentCompany,
         yearsOfExperience: editedData.yearsOfExperience,
@@ -207,6 +238,45 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      {/* Phone Number Prompt Modal */}
+      {showPhonePrompt && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white dark:bg-slate-800 rounded-2xl p-8 max-w-md w-full mx-4 shadow-xl"
+          >
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-2">📱 Phone Number</h2>
+            <p className="text-slate-600 dark:text-slate-400 mb-6">We couldn't find your phone number in your resume. Please add it so recruiters can reach you directly.</p>
+            <div className="space-y-4">
+              <input
+                type="tel"
+                value={phoneInput}
+                onChange={(e) => setPhoneInput(e.target.value)}
+                placeholder="e.g., +1-234-567-8900"
+                className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                onKeyPress={(e) => e.key === 'Enter' && handlePhoneSubmit()}
+              />
+              <div className="flex gap-3">
+                <button
+                  onClick={handlePhoneSubmit}
+                  disabled={!phoneInput.trim()}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                >
+                  Add Phone
+                </button>
+                <button
+                  onClick={() => setShowPhonePrompt(false)}
+                  className="flex-1 px-4 py-2 bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white font-semibold rounded-lg hover:bg-slate-300 dark:hover:bg-slate-600 transition-all"
+                >
+                  Skip
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-8">
         <Link href="/dashboard" className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-semibold mb-4">
@@ -231,6 +301,18 @@ export default function ProfilePage() {
         </div>
       )}
 
+      {/* Resume Upload Section */}
+      <div className="mb-8">
+        <ResumeCard
+          resumeUrl={resumeUrl || undefined}
+          signedUrl={signedUrl || undefined}
+          onResumeUpdated={() => {
+            // Refresh profile data after resume upload
+            setTimeout(() => window.location.reload(), 1000);
+          }}
+        />
+      </div>
+
       {/* Personal Information */}
       <Section title="Personal Information" icon="👤" section="personal">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -238,6 +320,12 @@ export default function ProfilePage() {
             label="Full Name"
             value={editedData.userName}
             onChange={(v) => setEditedData({ ...editedData, userName: v })}
+          />
+          <InputField
+            label="Phone Number"
+            value={editedData.phone || ''}
+            onChange={(v) => setEditedData({ ...editedData, phone: v })}
+            type="tel"
           />
           <InputField
             label="Years of Experience"

@@ -4,6 +4,9 @@ require('dotenv').config();
 const authRoutes = require('./routes/authRoutes');
 const outreachRoutes = require('./routes/outreachRoutes');
 const resumeRoutes = require('./routes/resumeRoutes');
+const gmailRoutes = require('./routes/gmailRoutes');
+const { googleCallback } = require('./controllers/gmailController');
+const { startTokenRefreshCron } = require('./cron/tokenRefreshCron');
 
 const app = express();
 
@@ -11,9 +14,13 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Public OAuth callback route — register before auth routes
+app.get('/auth/google/callback', googleCallback);
+
 app.use('/api/auth', authRoutes);
 app.use('/api/resume', resumeRoutes);
 app.use('/api/outreach', outreachRoutes);
+app.use('/api/gmail', gmailRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
@@ -27,4 +34,5 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  startTokenRefreshCron();
 });
