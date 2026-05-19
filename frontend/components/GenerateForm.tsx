@@ -7,10 +7,9 @@ import { outreachApi } from '@/lib/api';
 
 interface GenerateFormProps {
   onSuccess: (data: { emailSubject: string; emailBody: string; id: number; companyName?: string; jobUrl?: string; jobDescription?: string; targetRole?: string }) => void;
-  onProcessing?: (step: string) => void;
 }
 
-export default function GenerateForm({ onSuccess, onProcessing }: GenerateFormProps) {
+export default function GenerateForm({ onSuccess }: GenerateFormProps) {
   const [jobUrl, setJobUrl] = useState('');
   const [jobDescription, setJobDescription] = useState('');
   const [targetRole, setTargetRole] = useState('');

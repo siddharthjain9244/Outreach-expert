@@ -7,8 +7,6 @@ import { gmailApi, outreachApi } from '@/lib/api';
 interface EmailCardProps {
   subject: string;
   body: string;
-  onRegenerate: () => void;
-  regenerating?: boolean;
   outreachId?: number;
   companyName?: string;
   jobUrl?: string;
@@ -46,7 +44,7 @@ function formatRelativeTime(dateStr: string): string {
   return date.toLocaleDateString();
 }
 
-export default function EmailCard({ subject, body, onRegenerate, regenerating = false, outreachId, companyName, jobUrl, jobDescription, targetRole }: EmailCardProps) {
+export default function EmailCard({ subject, body, outreachId, companyName, jobUrl, jobDescription, targetRole }: EmailCardProps) {
   // Live email content
   const [currentSubject, setCurrentSubject] = useState(subject);
   const [currentBody, setCurrentBody] = useState(body);
