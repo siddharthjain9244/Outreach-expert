@@ -128,15 +128,40 @@ Processing:
 4. Generate personalized email using OpenAI GPT-4o-mini
 5. Save to outreach history
 
-### 7. **Email Features**
+### 7. **Email Features & Editing** ✨ ENHANCED
 - Professional subject line generation
 - 150-200 word personalized body
 - Company news integration
 - Personalization based on parsed resume
 - Copy to clipboard functionality
-- Regenerate alternative versions
+- **Editable Subject Line** - Click to edit and save changes
+- **Editable Email Body** - Click to edit message content
+- **Regenerate Alternative Versions** - One-click regenerate with auto-save of current version
+- **Auto-save to Version History** - Each save/edit creates a new version automatically
 
-### 8. **Outreach History** ✨ ENHANCED
+### 8. **Version History Management** ✨ NEW
+- **Tab-based UI** - Switch between Email and History tabs
+- **Version Tracking** - Keeps last 5 versions of each email (auto-prune oldest)
+- **Version Preview** - Expandable preview of any previous version
+- **Version Restore** - Restore any previous version to current email
+- **Auto-refresh** - History automatically updates after saves/edits/regenerates
+- **Version Badges** - Original (v1) badge to identify first generated version
+- **Date/Time Tracking** - See when each version was created
+
+### 9. **Job Description Viewer** ✨ NEW
+- **Refined Description Tab** - AI-cleaned job description (default)
+- **Raw Description Tab** - Original scraped job description
+- **Full Modal View** - Easy-to-read full description modal
+- **Quick Preview** - 3-line preview in sidebar with "View full" button
+
+### 10. **Email Sending & Feedback** ✨ ENHANCED
+- **Gmail Integration** - Send emails directly via Gmail API
+- **Success Banner** - Green success notification with confirmation
+- **Recipient Validation** - Validate recipient email before sending
+- **Resume Badge** - Shows resume is attached to email
+- **Connection Status** - Shows Gmail connection status with CTA to connect
+
+### 11. **Outreach History** ✨ ENHANCED
 - View all active past email generations (soft-deleted records hidden)
 - Filter by company, role, date
 - See full email details with original job description
@@ -144,6 +169,8 @@ Processing:
 - Quick copy and edit existing emails
 - Soft delete emails (recoverable from database)
 - Access cached company news & refined job descriptions
+- **Edit and save existing emails** - Update any past email
+- **Version history for all emails** - Track all changes to each email
 
 ### 9. **Smart Caching System** ✨ NEW
 - **Company News Cache**: Fetched once per company, refreshed every 7 days
@@ -166,11 +193,15 @@ Processing:
 - `POST /api/resume/reparse` - Re-parse existing resume
 - `POST /api/resume/upload-new` - Upload and parse new resume
 
-### Outreach
+### Outreach ✨ ENHANCED
 - `POST /api/outreach/generate` - Generate email (protected) - Uses cached company news & job descriptions
+- `POST /api/outreach/regenerate/:id` - Regenerate email for existing outreach (protected) ✨ NEW
+- `PUT /api/outreach/history/:id` - Update email subject/body (protected) ✨ NEW
 - `GET /api/outreach/history` - Get active outreach history (protected)
 - `GET /api/outreach/history/:id` - Get email details with company & job info (protected)
-- `DELETE /api/outreach/history/:id` - Soft delete outreach record (protected) ✨ NEW
+- `GET /api/outreach/history/:id/versions` - Get version history for email (protected) ✨ NEW
+- `POST /api/outreach/history/:id/restore/:versionId` - Restore previous version (protected) ✨ NEW
+- `DELETE /api/outreach/history/:id` - Soft delete outreach record (protected)
 
 ## Tech Stack
 
@@ -317,18 +348,34 @@ NEXT_PUBLIC_API_URL=http://localhost:5000
 - ✓ Protected routes require authentication
 - ✓ Environment variables for sensitive data
 
+## Completed Features ✅
+
+- [x] Email editing (subject & body)
+- [x] Version history management
+- [x] Email regeneration with auto-save
+- [x] Version restore functionality
+- [x] Email sending via Gmail API
+- [x] Refined + Raw description viewer
+- [x] Tab-based UI design
+- [x] Success feedback notifications
+- [x] Premium SaaS UI styling
+
 ## Future Enhancements
 
-- [ ] Email template customization
+- [ ] Email template customization (pre-built templates)
 - [ ] Batch email generation
 - [ ] Email sending integration (SendGrid, Mailgun)
 - [ ] AI-powered follow-up email suggestions
-- [ ] Analytics dashboard
+- [ ] Analytics dashboard (open rates, click rates, replies)
 - [ ] Job alert subscriptions
 - [ ] Team collaboration features
 - [ ] Email performance tracking
 - [ ] Social login (Google, LinkedIn)
 - [ ] Mobile app
+- [ ] Version diff viewer (compare two versions)
+- [ ] Collaborative version comments
+- [ ] Email A/B testing
+- [ ] Scheduled email sending
 
 ## Support
 

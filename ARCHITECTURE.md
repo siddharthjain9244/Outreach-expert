@@ -165,8 +165,22 @@ email_subject (VARCHAR 500)
 email_body (LONGTEXT)
 status (ENUM: 'active', 'deleted') -- Soft delete support
 created_at (TIMESTAMP)
-updated_at (TIMESTAMP)
+updated_at (TIMESTAMP) -- Updates on edits/regenerate
 INDEX: idx_user_id, idx_status, idx_user_status(user_id, status)
+```
+
+### outreach_versions Table (VERSION HISTORY) ✨ NEW
+```sql
+id (INT, PK)
+outreach_id (INT, FK) -- Links to outreach_history
+user_id (INT, FK)
+version_number (INT) -- Auto-incremented per outreach
+email_subject (VARCHAR 500)
+email_body (LONGTEXT)
+created_at (TIMESTAMP) -- When version was saved
+FOREIGN KEY (outreach_id) REFERENCES outreach_history(id) ON DELETE CASCADE
+INDEX: idx_outreach_id, idx_user_id, idx_created_at
+CONSTRAINT: Max 5 versions per outreach (auto-prune oldest)
 ```
 
 ## Authentication Flow
@@ -215,8 +229,12 @@ Subsequent Requests
 
 /api/outreach
   ├─ POST /generate    [Protected] + cacheService (smart company & job_desc lookup)
+  ├─ POST /regenerate/:id [Protected] ✨ NEW - Regenerate + auto-save version
+  ├─ PUT /history/:id  [Protected] ✨ NEW - Update email + save version
   ├─ GET /history      [Protected] - Only active (status='active')
   ├─ GET /history/:id  [Protected] - With company & job_description joins
+  ├─ GET /history/:id/versions [Protected] ✨ NEW - Get version history
+  ├─ POST /history/:id/restore/:versionId [Protected] ✨ NEW - Restore version
   └─ DELETE /history/:id [Protected] - Soft delete (status='deleted')
 ```
 
@@ -448,6 +466,72 @@ try {
    - Deploy same code with different env vars
    - Update API URLs
    - Use production database
+```
+
+## Email Editing & Version History Flow ✨ NEW
+
+```
+User Views Generated Email
+  │
+  ├─► Email Tab (Default)
+  │   ├─ Subject: [Click to edit]
+  │   ├─ Body: [Click to edit]
+  │   └─ Buttons: [Copy] [Regenerate]
+  │
+  └─► History Tab
+      ├─ List all versions (max 5)
+      ├─ Each shows: v#, date/time, subject preview
+      ├─ Buttons: [Preview] [Restore]
+      └─ Restore: Updates current email
+
+USER EDITING EMAIL:
+  │
+  ├─► Click subject/body → Edit Mode
+  │   └─► Make changes
+  │       └─► Click Save
+  │           ├─► PUT /api/outreach/history/:id
+  │           ├─► Backend:
+  │           │   ├─ UPDATE outreach_history SET subject/body, updated_at=NOW()
+  │           │   ├─ INSERT into outreach_versions
+  │           │   │  (version_number = MAX + 1)
+  │           │   └─ DELETE old versions (keep 5 max)
+  │           └─► Frontend: Auto-refresh history list
+  │
+  └─► Click Regenerate
+      ├─► POST /api/outreach/regenerate/:id
+      ├─► Backend:
+      │   ├─ Save current state to outreach_versions (v#++)
+      │   ├─ Call OpenAI (no external API calls, cached data used)
+      │   ├─ UPDATE outreach_history with new subject/body
+      │   └─ Prune to keep 5 versions max
+      └─► Frontend: Auto-refresh history, show new email
+
+USER RESTORING VERSION:
+  │
+  ├─► History Tab → Preview v1
+  │   └─► Expandable preview shows subject + body
+  │
+  └─► Click Restore on v1
+      ├─► POST /api/outreach/history/:id/restore/:versionId
+      ├─► Backend:
+      │   └─ UPDATE outreach_history (subject/body from version)
+      │      (NO new version created on restore)
+      └─► Frontend:
+          ├─ Update email display
+          ├─ Auto-switch to Email tab
+          └─ Refresh history list
+```
+
+### Version History Pruning
+
+```
+On Every Save/Regenerate:
+  └─► Check version count for this outreach
+      ├─► If > 5 versions
+      │   └─► Delete oldest (by created_at DESC)
+      │       └─► Keep only 5 most recent
+      └─► If ≤ 5 versions
+          └─► Keep all
 ```
 
 ## Caching Layer Architecture ✨ NEW

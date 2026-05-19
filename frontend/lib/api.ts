@@ -28,9 +28,16 @@ export const authApi = {
 export const outreachApi = {
   generate: (data: { jobUrl?: string; jobDescription?: string; targetRole: string }) =>
     apiClient.post('/api/outreach/generate', data),
+  regenerate: (id: number) =>
+    apiClient.post(`/api/outreach/regenerate/${id}`, {}),
   getHistory: () => apiClient.get('/api/outreach/history'),
   getDetail: (id: number) => apiClient.get(`/api/outreach/history/${id}`),
-  delete: (id: number) => apiClient.delete(`/api/outreach/history/${id}`)
+  delete: (id: number) => apiClient.delete(`/api/outreach/history/${id}`),
+  updateEmail: (id: number, data: { emailSubject: string; emailBody: string }) =>
+    apiClient.put(`/api/outreach/history/${id}`, data),
+  getVersions: (id: number) => apiClient.get(`/api/outreach/history/${id}/versions`),
+  restoreVersion: (id: number, versionId: number) =>
+    apiClient.post(`/api/outreach/history/${id}/restore/${versionId}`, {})
 };
 
 export const resumeApi = {

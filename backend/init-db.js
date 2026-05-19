@@ -14,15 +14,19 @@ const initializeDatabase = async () => {
       database: process.env.DB_NAME || 'coldreach'
     });
 
-    const sqlPath = path.join(__dirname, 'init-sql1.sql');
-    const sql = await fs.readFile(sqlPath, 'utf-8');
+    const sqlFiles = [
+      // path.join(__dirname, 'init-sql1.sql'),
+      path.join(__dirname, 'migrations', 'add_outreach_versions.sql')
+    ];
 
-    const statements = sql.split(';').filter(stmt => stmt.trim());
-
-    for (const statement of statements) {
-      if (statement.trim()) {
-        console.log(`Executing: ${statement.substring(0, 50)}...`);
-        await connection.execute(statement);
+    for (const sqlPath of sqlFiles) {
+      const sql = await fs.readFile(sqlPath, 'utf-8');
+      const statements = sql.split(';').filter(stmt => stmt.trim());
+      for (const statement of statements) {
+        if (statement.trim()) {
+          console.log(`Executing: ${statement.substring(0, 50)}...`);
+          await connection.execute(statement);
+        }
       }
     }
 

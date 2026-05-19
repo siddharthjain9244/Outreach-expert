@@ -331,6 +331,14 @@ const generateOutreach = async (req, res) => {
     console.log(`✅ Email saved to database`);
     console.log(`🎯 Record ID: ${result.insertId}`);
 
+    // Seed v1 into version history
+    await pool.query(
+      `INSERT INTO outreach_versions (outreach_id, user_id, version_number, email_subject, email_body)
+       VALUES (?, ?, 1, ?, ?)`,
+      [result.insertId, userId, subject, body]
+    );
+    console.log(`✅ Version v1 seeded`);
+
     // Step 10: Success response
     console.log('\n[STEP 10] Sending response to client...');
     const responseData = {
@@ -442,4 +450,354 @@ const deleteOutreach = async (req, res) => {
   }
 };
 
-module.exports = { generateOutreach, getOutreachHistory, getOutreachDetail, deleteOutreach };
+const updateOutreach = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const { id } = req.params;
+    const { emailSubject, emailBody } = req.body;
+
+    if (!emailSubject || !emailBody) {
+      return res.status(400).json({ error: 'emailSubject and emailBody are required' });
+    }
+
+    // Verify ownership
+    const [outreach] = await pool.query(
+      'SELECT id FROM outreach_history WHERE id = ? AND user_id = ? AND status = ?',
+      [id, userId, 'active']
+    );
+    if (outreach.length === 0) {
+      return res.status(404).json({ error: 'Outreach not found' });
+    }
+
+    // Update main record
+    await pool.query(
+      'UPDATE outreach_history SET email_subject = ?, email_body = ?, updated_at = NOW() WHERE id = ?',
+      [emailSubject.trim(), emailBody.trim(), id]
+    );
+
+    // Get next version number
+    const [maxResult] = await pool.query(
+      'SELECT COALESCE(MAX(version_number), 0) as max_v FROM outreach_versions WHERE outreach_id = ?',
+      [id]
+    );
+    const nextVersion = maxResult[0].max_v + 1;
+
+    // Insert new version
+    await pool.query(
+      'INSERT INTO outreach_versions (outreach_id, user_id, version_number, email_subject, email_body) VALUES (?, ?, ?, ?, ?)',
+      [id, userId, nextVersion, emailSubject.trim(), emailBody.trim()]
+    );
+
+    // Prune to keep only 5 most recent versions
+    await pool.query(
+      `DELETE FROM outreach_versions
+       WHERE outreach_id = ?
+       AND id NOT IN (
+         SELECT id FROM (
+           SELECT id FROM outreach_versions
+           WHERE outreach_id = ?
+           ORDER BY created_at DESC
+           LIMIT 5
+         ) AS keep_versions
+       )`,
+      [id, id]
+    );
+
+    console.log(`✅ Email updated - v${nextVersion} saved`);
+    res.json({ success: true, updatedAt: new Date() });
+  } catch (err) {
+    console.error('Update outreach error:', err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+const getVersions = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const { id } = req.params;
+
+    // Verify ownership
+    const [outreach] = await pool.query(
+      'SELECT id FROM outreach_history WHERE id = ? AND user_id = ? AND status = ?',
+      [id, userId, 'active']
+    );
+    if (outreach.length === 0) {
+      return res.status(404).json({ error: 'Outreach not found' });
+    }
+
+    const [versions] = await pool.query(
+      `SELECT id, version_number, email_subject, email_body, created_at
+       FROM outreach_versions
+       WHERE outreach_id = ?
+       ORDER BY version_number DESC`,
+      [id]
+    );
+
+    res.json(versions);
+  } catch (err) {
+    console.error('Get versions error:', err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+const restoreVersion = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const { id, versionId } = req.params;
+
+    // Verify ownership
+    const [outreach] = await pool.query(
+      'SELECT id FROM outreach_history WHERE id = ? AND user_id = ? AND status = ?',
+      [id, userId, 'active']
+    );
+    if (outreach.length === 0) {
+      return res.status(404).json({ error: 'Outreach not found' });
+    }
+
+    // Verify version belongs to this outreach
+    const [version] = await pool.query(
+      'SELECT id, email_subject, email_body FROM outreach_versions WHERE id = ? AND outreach_id = ?',
+      [versionId, id]
+    );
+    if (version.length === 0) {
+      return res.status(404).json({ error: 'Version not found' });
+    }
+
+    const { email_subject, email_body } = version[0];
+
+    // Restore version as current
+    await pool.query(
+      'UPDATE outreach_history SET email_subject = ?, email_body = ?, updated_at = NOW() WHERE id = ?',
+      [email_subject, email_body, id]
+    );
+
+    console.log(`✅ Version ${versionId} restored`);
+    res.json({ success: true, emailSubject: email_subject, emailBody: email_body });
+  } catch (err) {
+    console.error('Restore version error:', err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+const regenerateOutreach = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const { id } = req.params;
+
+    console.log('\n');
+    console.log('═══════════════════════════════════════════════════════════');
+    console.log('🔄 EMAIL REGENERATION STARTED');
+    console.log('═══════════════════════════════════════════════════════════');
+
+    // Verify ownership and get current outreach details
+    const [outreachList] = await pool.query(
+      `SELECT oh.id, oh.email_subject, oh.email_body, oh.user_id, oh.target_role, oh.job_description_id,
+              jd.raw_description, jd.refined_description, jd.job_url, c.name as company_name
+       FROM outreach_history oh
+       JOIN job_descriptions jd ON oh.job_description_id = jd.id
+       JOIN companies c ON oh.company_id = c.id
+       WHERE oh.id = ? AND oh.user_id = ? AND oh.status = 'active'`,
+      [id, userId]
+    );
+
+    if (outreachList.length === 0) {
+      return res.status(404).json({ error: 'Outreach not found' });
+    }
+
+    const outreach = outreachList[0];
+    const currentSubject = outreach.email_subject;
+    const currentBody = outreach.email_body;
+
+    console.log(`⏱️ Timestamp: ${new Date().toISOString()}`);
+    console.log(`👤 User ID: ${userId}`);
+    console.log(`📧 Outreach ID: ${id}`);
+    console.log(`💼 Target Role: ${outreach.target_role}`);
+    console.log(`🏢 Company: ${outreach.company_name}`);
+
+    // Save current version before regenerating
+    console.log('\n[STEP 1] Saving current version as v${nextVersion}...');
+    const [maxResult] = await pool.query(
+      'SELECT COALESCE(MAX(version_number), 0) as max_v FROM outreach_versions WHERE outreach_id = ?',
+      [id]
+    );
+    const nextVersion = maxResult[0].max_v + 1;
+
+    await pool.query(
+      'INSERT INTO outreach_versions (outreach_id, user_id, version_number, email_subject, email_body) VALUES (?, ?, ?, ?, ?)',
+      [id, userId, nextVersion, currentSubject, currentBody]
+    );
+    console.log(`✅ Current version saved as v${nextVersion}`);
+
+    // Get user profile for regeneration
+    console.log('\n[STEP 2] Fetching user profile data...');
+    const [profiles] = await pool.query(
+      'SELECT full_name, phone, current_role, current_company, years_of_experience, education, job_history, skills, projects, achievements, links FROM resume_profiles WHERE user_id = ?',
+      [userId]
+    );
+
+    let resumeContent = '';
+    if (profiles.length > 0) {
+      const profile = profiles[0];
+
+      const safeJsonParse = (value) => {
+        if (!value) return null;
+        if (typeof value === 'object') return value;
+        try {
+          return JSON.parse(value);
+        } catch {
+          return null;
+        }
+      };
+
+      const education = safeJsonParse(profile.education) || [];
+      const jobHistory = safeJsonParse(profile.job_history) || [];
+      const skills = safeJsonParse(profile.skills) || [];
+      const projects = safeJsonParse(profile.projects) || [];
+      const achievements = safeJsonParse(profile.achievements) || [];
+      const links = safeJsonParse(profile.links) || {};
+
+      let formattedProfile = '';
+
+      if (profile.full_name) {
+        formattedProfile += `NAME: ${profile.full_name}\n`;
+      }
+
+      if (profile.phone) {
+        formattedProfile += `PHONE: ${profile.phone}\n`;
+      }
+
+      if (links.linkedin || links.github || links.portfolio) {
+        formattedProfile += `PROFILE LINKS:\n`;
+        if (links.linkedin) formattedProfile += `- LinkedIn: ${links.linkedin}\n`;
+        if (links.github) formattedProfile += `- GitHub: ${links.github}\n`;
+        if (links.portfolio) formattedProfile += `- Portfolio: ${links.portfolio}\n`;
+      }
+
+      if (profile.current_role || profile.current_company) {
+        formattedProfile += `CURRENT POSITION: ${profile.current_role || 'N/A'} at ${profile.current_company || 'N/A'}\n`;
+      }
+
+      if (profile.years_of_experience) {
+        formattedProfile += `EXPERIENCE: ${profile.years_of_experience}\n`;
+      }
+
+      if (education.length > 0) {
+        formattedProfile += `\nEDUCATION:\n`;
+        education.forEach(edu => {
+          formattedProfile += `- ${edu.degree || ''} in ${edu.field || ''} from ${edu.institution || 'N/A'} (${edu.startYear || ''} - ${edu.endYear || ''})\n`;
+        });
+      }
+
+      if (jobHistory.length > 0) {
+        formattedProfile += `\nWORK EXPERIENCE:\n`;
+        jobHistory.forEach(job => {
+          formattedProfile += `- ${job.title || 'N/A'} at ${job.company || 'N/A'} (${job.startDate || ''} to ${job.endDate || 'Present'})\n`;
+          if (job.responsibilities) {
+            formattedProfile += `  Responsibilities: ${job.responsibilities}\n`;
+          }
+          if (job.skillsUsed && job.skillsUsed.length > 0) {
+            formattedProfile += `  Skills: ${job.skillsUsed.join(', ')}\n`;
+          }
+        });
+      }
+
+      if (skills.length > 0) {
+        formattedProfile += `\nSKILLS: ${skills.join(', ')}\n`;
+      }
+
+      if (projects.length > 0) {
+        formattedProfile += `\nPROJECTS:\n`;
+        projects.forEach(project => {
+          formattedProfile += `- ${project.title || 'N/A'}: ${project.description || 'N/A'}\n`;
+          if (project.technologiesUsed && project.technologiesUsed.length > 0) {
+            formattedProfile += `  Technologies: ${project.technologiesUsed.join(', ')}\n`;
+          }
+        });
+      }
+
+      if (achievements.length > 0) {
+        formattedProfile += `\nACHIEVEMENTS:\n`;
+        achievements.forEach(achievement => {
+          formattedProfile += `- ${achievement}\n`;
+        });
+      }
+
+      resumeContent = formattedProfile;
+      console.log(`✅ Profile data fetched - Size: ${resumeContent.length} characters`);
+    } else {
+      resumeContent = `Candidate looking for ${outreach.target_role} role`;
+      console.log(`⚠️ No profile data found - using minimal information`);
+    }
+
+    // Get company news
+    console.log('\n[STEP 3] Fetching company news...');
+    const companyData = await getOrCreateCompany(outreach.company_name);
+    const newsSummary = companyData.news_summary || '';
+    console.log(`✅ Company news retrieved (from ${companyData.isFromCache ? 'cache' : 'API'})`);
+    console.log(`📰 News summary length: ${newsSummary.length} characters`);
+
+    // Generate new email with same prompt as initial generation
+    console.log('\n[STEP 4] Generating personalized email with AI...');
+    console.log('🤖 Calling AI service with:');
+    console.log(`   - Profile data size: ${resumeContent.length} characters`);
+    console.log(`   - Job description size: ${outreach.refined_description.length} characters`);
+    console.log(`   - Company: "${outreach.company_name}"`);
+    console.log(`   - Target role: "${outreach.target_role}"`);
+    console.log(`   - Job URL: ${outreach.job_url || 'Not provided'}`);
+    console.log(`   - News summary size: ${newsSummary.length} characters`);
+
+    const { subject, body } = await generateEmail({
+      resume: resumeContent,
+      jobDescription: outreach.refined_description,
+      companyName: outreach.company_name,
+      targetRole: outreach.target_role,
+      newsSummary,
+      jobUrl: outreach.job_url || null
+    });
+
+    console.log(`✅ Email generated successfully`);
+    console.log(`📧 Subject: "${subject}"`);
+    console.log(`📬 Email body length: ${body.length} characters`);
+
+    // Update outreach_history with new content
+    console.log('\n[STEP 5] Updating outreach record...');
+    await pool.query(
+      'UPDATE outreach_history SET email_subject = ?, email_body = ?, updated_at = NOW() WHERE id = ?',
+      [subject, body, id]
+    );
+    console.log(`✅ Outreach record updated`);
+
+    // Prune to keep only 5 most recent versions
+    console.log('\n[STEP 6] Pruning version history...');
+    await pool.query(
+      `DELETE FROM outreach_versions
+       WHERE outreach_id = ?
+       AND id NOT IN (
+         SELECT id FROM (
+           SELECT id FROM outreach_versions
+           WHERE outreach_id = ?
+           ORDER BY created_at DESC
+           LIMIT 5
+         ) AS keep_versions
+       )`,
+      [id, id]
+    );
+    console.log(`✅ Version history pruned to 5 most recent`);
+
+    console.log('\n═══════════════════════════════════════════════════════════');
+    console.log('✅ EMAIL REGENERATION COMPLETED SUCCESSFULLY');
+    console.log('═══════════════════════════════════════════════════════════\n');
+
+    res.json({ success: true, emailSubject: subject, emailBody: body });
+  } catch (err) {
+    console.log('\n═══════════════════════════════════════════════════════════');
+    console.log('❌ EMAIL REGENERATION FAILED');
+    console.log('═══════════════════════════════════════════════════════════');
+    console.error('❌ Error:', err.message);
+    console.error('Stack trace:', err.stack);
+    console.log('═══════════════════════════════════════════════════════════\n');
+    res.status(500).json({ error: err.message });
+  }
+};
+
+module.exports = { generateOutreach, getOutreachHistory, getOutreachDetail, deleteOutreach, updateOutreach, getVersions, restoreVersion, regenerateOutreach };
