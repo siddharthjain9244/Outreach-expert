@@ -7,20 +7,29 @@ import { Send, Search, Bell } from 'lucide-react';
 const pageTitles: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/dashboard/generate': 'Generate Outreach',
-  '/dashboard/history': 'Outreach History',
+  '/dashboard/history': 'Outreach Pipeline',
   '/dashboard/gmail': 'Gmail Integration',
   '/dashboard/profile': 'Resume Profile',
   '/dashboard/settings': 'Settings',
 };
+
+function getPageTitle(pathname: string): string {
+  // Check for dynamic routes
+  if (/\/dashboard\/history\/company\/\d+\/job\/\d+/.test(pathname)) return 'Job Workspace';
+  if (/\/dashboard\/history\/company\/\d+/.test(pathname)) return 'Company Workspace';
+
+  // Check for static routes
+  return Object.entries(pageTitles).find(
+    ([path]) => pathname === path || pathname.startsWith(path + '/')
+  )?.[1] || 'Dashboard';
+}
 
 export default function DashboardNavbar() {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
-  const title = Object.entries(pageTitles).find(
-    ([path]) => pathname === path || pathname.startsWith(path + '/')
-  )?.[1] || 'Dashboard';
+  const title = getPageTitle(pathname);
 
   const handleGenerateClick = () => {
     router.push('/dashboard/generate');

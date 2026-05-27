@@ -84,12 +84,17 @@ export default function GeneratePage() {
     }
   }, [emailId]);
 
-  const handleSuccess = (data: GeneratedEmail) => {
+  const handleSuccess = (data: GeneratedEmail & { company_id?: number; job_description_id?: number }) => {
     setGenerated(data);
     setEditSubject(data.emailSubject);
     setEditBody(data.emailBody);
     setStep('review');
-    router.push('/dashboard/generate');
+
+    if (data.company_id && data.job_description_id) {
+      router.push(`/dashboard/history/company/${data.company_id}/job/${data.job_description_id}`);
+    } else {
+      router.push('/dashboard/generate');
+    }
   };
 
   const handleSaveSubject = async () => {

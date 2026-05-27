@@ -25,6 +25,30 @@ export const authApi = {
   completeOnboarding: () => apiClient.post('/api/auth/complete-onboarding', {})
 };
 
+export const companyApi = {
+  getAll: () => apiClient.get('/api/companies'),
+  getById: (id: number) => apiClient.get(`/api/companies/${id}`),
+  getJobs: (id: number) => apiClient.get(`/api/companies/${id}/jobs`),
+  getJobWorkspace: (companyId: number, jobId: number) =>
+    apiClient.get(`/api/companies/${companyId}/jobs/${jobId}/workspace`)
+};
+
+export const recruiterApi = {
+  list: (companyId: number, excludeOutreachId?: number) =>
+    apiClient.get('/api/recruiters', { params: { companyId, excludeOutreachId } }),
+  create: (data: { name: string; email?: string; linkedin_url?: string; title?: string; notes?: string; company_id: number }) =>
+    apiClient.post('/api/recruiters', data),
+  update: (id: number, data: Partial<{ name: string; email?: string; linkedin_url?: string; title?: string; notes?: string }>) =>
+    apiClient.put(`/api/recruiters/${id}`, data),
+  delete: (id: number) => apiClient.delete(`/api/recruiters/${id}`),
+  link: (data: { outreach_id: number; recruiter_id: number }) =>
+    apiClient.post('/api/recruiters/link', data),
+  unlink: (data: { outreach_id: number; recruiter_id: number }) =>
+    apiClient.delete('/api/recruiters/unlink', { data }),
+  getHistory: (recruiterId: number, outreachId: number) =>
+    apiClient.get(`/api/recruiters/${recruiterId}/outreach/${outreachId}/history`)
+};
+
 export const outreachApi = {
   generate: (data: { jobUrl?: string; jobDescription?: string; targetRole: string }) =>
     apiClient.post('/api/outreach/generate', data),
@@ -37,7 +61,8 @@ export const outreachApi = {
     apiClient.put(`/api/outreach/history/${id}`, data),
   getVersions: (id: number) => apiClient.get(`/api/outreach/history/${id}/versions`),
   restoreVersion: (id: number, versionId: number) =>
-    apiClient.post(`/api/outreach/history/${id}/restore/${versionId}`, {})
+    apiClient.post(`/api/outreach/history/${id}/restore/${versionId}`, {}),
+  getEvents: (id: number) => apiClient.get(`/api/outreach/history/${id}/events`)
 };
 
 export const resumeApi = {

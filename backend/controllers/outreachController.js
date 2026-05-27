@@ -339,6 +339,14 @@ const generateOutreach = async (req, res) => {
     );
     console.log(`✅ Version v1 seeded`);
 
+    // Create generated event
+    await pool.query(
+      `INSERT INTO outreach_events (outreach_id, user_id, event_type, metadata)
+       VALUES (?, ?, 'generated', ?)`,
+      [result.insertId, userId, JSON.stringify({ version_number: 1 })]
+    );
+    console.log(`✅ Event tracked: generated`);
+
     // Step 10: Success response
     console.log('\n[STEP 10] Sending response to client...');
     const responseData = {
@@ -346,6 +354,8 @@ const generateOutreach = async (req, res) => {
       emailSubject: subject,
       emailBody: body,
       companyName,
+      company_id: companyData.id,
+      job_description_id: jobDescData.id,
       createdAt: new Date()
     };
 
@@ -488,6 +498,13 @@ const updateOutreach = async (req, res) => {
       [id, userId, nextVersion, emailSubject.trim(), emailBody.trim()]
     );
 
+    // Create edited event
+    await pool.query(
+      `INSERT INTO outreach_events (outreach_id, user_id, event_type, metadata)
+       VALUES (?, ?, 'edited', ?)`,
+      [id, userId, JSON.stringify({ version_number: nextVersion })]
+    );
+
     // Prune to keep only 5 most recent versions
     await pool.query(
       `DELETE FROM outreach_versions
@@ -571,6 +588,13 @@ const restoreVersion = async (req, res) => {
       [email_subject, email_body, id]
     );
 
+    // Create version_restored event
+    await pool.query(
+      `INSERT INTO outreach_events (outreach_id, user_id, event_type, metadata)
+       VALUES (?, ?, 'version_restored', ?)`,
+      [id, userId, JSON.stringify({ restored_version_id: versionId })]
+    );
+
     console.log(`✅ Version ${versionId} restored`);
     res.json({ success: true, emailSubject: email_subject, emailBody: email_body });
   } catch (err) {
@@ -614,26 +638,19 @@ const regenerateOutreach = async (req, res) => {
     console.log(`💼 Target Role: ${outreach.target_role}`);
     console.log(`🏢 Company: ${outreach.company_name}`);
 
-    // Save current version before regenerating
-    console.log('\n[STEP 1] Saving current version as v${nextVersion}...');
-    const [maxResult] = await pool.query(
-      'SELECT COALESCE(MAX(version_number), 0) as max_v FROM outreach_versions WHERE outreach_id = ?',
-      [id]
-    );
-    const nextVersion = maxResult[0].max_v + 1;
-
-    await pool.query(
-      'INSERT INTO outreach_versions (outreach_id, user_id, version_number, email_subject, email_body) VALUES (?, ?, ?, ?, ?)',
-      [id, userId, nextVersion, currentSubject, currentBody]
-    );
-    console.log(`✅ Current version saved as v${nextVersion}`);
-
     // Get user profile for regeneration
-    console.log('\n[STEP 2] Fetching user profile data...');
+    console.log('\n[STEP 1] Fetching user profile data...');
     const [profiles] = await pool.query(
       'SELECT full_name, phone, current_role, current_company, years_of_experience, education, job_history, skills, projects, achievements, links FROM resume_profiles WHERE user_id = ?',
       [userId]
     );
+
+    // Get next version number upfront
+    const [maxResult] = await pool.query(
+      'SELECT COALESCE(MAX(version_number), 0) as max_v FROM outreach_versions WHERE outreach_id = ?',
+      [id]
+    );
+    const nextVersionNum = maxResult[0].max_v + 1;
 
     let resumeContent = '';
     if (profiles.length > 0) {
@@ -730,14 +747,14 @@ const regenerateOutreach = async (req, res) => {
     }
 
     // Get company news
-    console.log('\n[STEP 3] Fetching company news...');
+    console.log('\n[STEP 2] Fetching company news...');
     const companyData = await getOrCreateCompany(outreach.company_name);
     const newsSummary = companyData.news_summary || '';
     console.log(`✅ Company news retrieved (from ${companyData.isFromCache ? 'cache' : 'API'})`);
     console.log(`📰 News summary length: ${newsSummary.length} characters`);
 
     // Generate new email with same prompt as initial generation
-    console.log('\n[STEP 4] Generating personalized email with AI...');
+    console.log('\n[STEP 3] Generating personalized email with AI...');
     console.log('🤖 Calling AI service with:');
     console.log(`   - Profile data size: ${resumeContent.length} characters`);
     console.log(`   - Job description size: ${outreach.refined_description.length} characters`);
@@ -760,12 +777,27 @@ const regenerateOutreach = async (req, res) => {
     console.log(`📬 Email body length: ${body.length} characters`);
 
     // Update outreach_history with new content
-    console.log('\n[STEP 5] Updating outreach record...');
+    console.log('\n[STEP 4] Updating outreach record...');
     await pool.query(
       'UPDATE outreach_history SET email_subject = ?, email_body = ?, updated_at = NOW() WHERE id = ?',
       [subject, body, id]
     );
     console.log(`✅ Outreach record updated`);
+
+    // Save the newly generated email as a new version
+    console.log('\n[STEP 5] Saving regenerated email as new version...');
+    await pool.query(
+      'INSERT INTO outreach_versions (outreach_id, user_id, version_number, email_subject, email_body) VALUES (?, ?, ?, ?, ?)',
+      [id, userId, nextVersionNum, subject, body]
+    );
+    console.log(`✅ Regenerated email saved as Version ${nextVersionNum}`);
+
+    // Create regenerated event
+    await pool.query(
+      `INSERT INTO outreach_events (outreach_id, user_id, event_type, metadata)
+       VALUES (?, ?, 'regenerated', ?)`,
+      [id, userId, JSON.stringify({ version_number: nextVersionNum })]
+    );
 
     // Prune to keep only 5 most recent versions
     console.log('\n[STEP 6] Pruning version history...');
@@ -800,4 +832,33 @@ const regenerateOutreach = async (req, res) => {
   }
 };
 
-module.exports = { generateOutreach, getOutreachHistory, getOutreachDetail, deleteOutreach, updateOutreach, getVersions, restoreVersion, regenerateOutreach };
+const getOutreachEvents = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const { id } = req.params;
+
+    // Verify ownership
+    const [outreach] = await pool.query(
+      'SELECT id FROM outreach_history WHERE id = ? AND user_id = ? AND status = ?',
+      [id, userId, 'active']
+    );
+    if (outreach.length === 0) {
+      return res.status(404).json({ error: 'Outreach not found' });
+    }
+
+    const [events] = await pool.query(
+      `SELECT id, outreach_id, event_type, metadata, created_at
+       FROM outreach_events
+       WHERE outreach_id = ?
+       ORDER BY created_at ASC`,
+      [id]
+    );
+
+    res.json(events);
+  } catch (err) {
+    console.error('Get events error:', err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+module.exports = { generateOutreach, getOutreachHistory, getOutreachDetail, deleteOutreach, updateOutreach, getVersions, restoreVersion, regenerateOutreach, getOutreachEvents };

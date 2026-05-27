@@ -223,7 +223,7 @@ async function refreshToken(userId) {
 }
 
 // Send email via Gmail API
-async function sendEmail(userId, { to, subject, body, outreachId, resumeUrl }) {
+async function sendEmail(userId, { to, subject, body, outreachId, recruiterId, resumeUrl }) {
   try {
     let integration = await getActiveIntegration(userId);
 
@@ -340,14 +340,29 @@ async function sendEmail(userId, { to, subject, body, outreachId, resumeUrl }) {
 
     const { id: messageId, threadId } = response.data;
 
-    // Store in gmail_threads for tracking
-    if (outreachId) {
+    // Store in gmail_threads and gmail_messages for tracking
+    if (outreachId && recruiterId) {
       console.log(`💾 Recording send in gmail_threads...`);
+
+      // Insert into gmail_threads
+      const [threadResult] = await pool.query(
+        `INSERT INTO gmail_threads (user_id, outreach_id, recruiter_id, gmail_thread_id)
+         VALUES (?, ?, ?, ?)`,
+        [userId, outreachId, recruiterId, threadId]
+      );
+
+      // Insert into gmail_messages
       await pool.query(
-        `INSERT INTO gmail_threads
-         (outreach_id, gmail_thread_id, gmail_message_id, recipient_email, from_email, sent_at)
-         VALUES (?, ?, ?, ?, ?, NOW())`,
-        [outreachId, threadId, messageId, to, integration.gmailEmail]
+        `INSERT INTO gmail_messages (gmail_thread_id, gmail_message_id, direction, subject, body, sent_at)
+         VALUES (?, ?, 'outgoing', ?, ?, NOW())`,
+        [threadResult.insertId, messageId, subject, body]
+      );
+
+      // Create 'sent' event for timeline
+      await pool.query(
+        `INSERT INTO outreach_events (outreach_id, user_id, event_type, metadata, created_at)
+         VALUES (?, ?, 'sent', ?, NOW())`,
+        [outreachId, userId, JSON.stringify({ recipient_email: to, gmail_thread_id: threadId })]
       );
     }
 

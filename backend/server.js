@@ -5,6 +5,8 @@ const authRoutes = require('./routes/authRoutes');
 const outreachRoutes = require('./routes/outreachRoutes');
 const resumeRoutes = require('./routes/resumeRoutes');
 const gmailRoutes = require('./routes/gmailRoutes');
+const companyRoutes = require('./routes/companyRoutes');
+const recruiterRoutes = require('./routes/recruiterRoutes');
 const { googleCallback } = require('./controllers/gmailController');
 const { startTokenRefreshCron } = require('./cron/tokenRefreshCron');
 
@@ -21,6 +23,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/resume', resumeRoutes);
 app.use('/api/outreach', outreachRoutes);
 app.use('/api/gmail', gmailRoutes);
+app.use('/api/companies', companyRoutes);
+app.use('/api/recruiters', recruiterRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });

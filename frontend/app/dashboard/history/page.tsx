@@ -1,52 +1,68 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { outreachApi } from '@/lib/api';
+import { companyApi } from '@/lib/api';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import CompanyCard from '@/components/crm/CompanyCard';
+import SearchFilterBar from '@/components/crm/SearchFilterBar';
 
-interface OutreachRecord {
+interface CompanyStats {
   id: number;
-  company_name: string;
-  role: string;
-  email_subject: string;
-  created_at: string;
+  name: string;
+  job_count: number;
+  recruiter_count: number;
+  outreach_count: number;
+  last_activity: string;
 }
 
 export default function HistoryPage() {
-  const [history, setHistory] = useState<OutreachRecord[]>([]);
+  const [companies, setCompanies] = useState<CompanyStats[]>([]);
   const [loading, setLoading] = useState(true);
-  const [deleting, setDeleting] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'lastActivity' | 'outreachCount' | 'recruiterCount' | 'name'>('lastActivity');
+  const [view, setView] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
-    const fetchHistory = async () => {
+    const fetchCompanies = async () => {
       try {
-        const { data } = await outreachApi.getHistory();
-        setHistory(data);
+        const response = await companyApi.getAll();
+        console.log('API Response:', response);
+        console.log('Response data:', response.data);
+        console.log('Response data.data:', response.data?.data);
+        const companiesData = response.data?.data || response.data || [];
+        console.log('Companies extracted:', companiesData);
+        setCompanies(Array.isArray(companiesData) ? companiesData : []);
       } catch (err) {
-        console.error('Failed to fetch history:', err);
+        console.error('Failed to fetch companies:', err);
+        setCompanies([]);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchHistory();
+    fetchCompanies();
   }, []);
 
-  const handleDelete = async (id: number, companyName: string) => {
-    if (!confirm(`Delete outreach for ${companyName}? This cannot be undone.`)) return;
+  const filteredCompanies = companies.filter((c) =>
+    c.name.toLowerCase().includes(search.toLowerCase())
+  );
 
-    setDeleting(id);
-    try {
-      await outreachApi.delete(id);
-      setHistory(history.filter(r => r.id !== id));
-    } catch (err) {
-      console.error('Error deleting:', err);
-    } finally {
-      setDeleting(null);
+  const sortedCompanies = [...filteredCompanies].sort((a, b) => {
+    switch (sort) {
+      case 'lastActivity':
+        return new Date(b.last_activity).getTime() - new Date(a.last_activity).getTime();
+      case 'outreachCount':
+        return b.outreach_count - a.outreach_count;
+      case 'recruiterCount':
+        return b.recruiter_count - a.recruiter_count;
+      case 'name':
+        return a.name.localeCompare(b.name);
+      default:
+        return 0;
     }
-  };
+  });
 
   return (
     <motion.div
@@ -62,8 +78,8 @@ export default function HistoryPage() {
           <ArrowLeft size={20} className="text-slate-600 dark:text-slate-400" />
         </Link>
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Outreach History</h1>
-          <p className="text-slate-600 dark:text-slate-400 mt-1">All your generated emails</p>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Outreach Pipeline</h1>
+          <p className="text-slate-600 dark:text-slate-400 mt-1">Manage your companies and opportunities</p>
         </div>
       </div>
 
@@ -71,64 +87,98 @@ export default function HistoryPage() {
         <div className="flex justify-center py-12">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
         </div>
-      ) : history.length === 0 ? (
+      ) : companies.length === 0 ? (
         <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-12 text-center">
-          <p className="text-4xl mb-4">📭</p>
-          <h3 className="font-semibold text-slate-900 dark:text-white mb-2">No outreach history</h3>
+          <p className="text-4xl mb-4">🏢</p>
+          <h3 className="font-semibold text-slate-900 dark:text-white mb-2">No companies yet</h3>
+          <p className="text-slate-600 dark:text-slate-400 mb-4">Start generating outreach emails to see your pipeline</p>
           <Link
             href="/dashboard/generate"
-            className="inline-block mt-4 px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold rounded-lg hover:shadow-lg transition-all"
+            className="inline-block px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold rounded-lg hover:shadow-lg transition-all"
           >
             Generate Your First Email
           </Link>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-          <table className="w-full">
-            <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
-              <tr>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-slate-900 dark:text-white">Company</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-slate-900 dark:text-white">Role</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-slate-900 dark:text-white">Subject</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-slate-900 dark:text-white">Date</th>
-                <th className="px-6 py-3 text-right text-sm font-semibold text-slate-900 dark:text-white">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-              {history.map((record) => (
-                <tr key={record.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
-                    {record.company_name}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                    {record.role}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400 truncate">
-                    {record.email_subject}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
-                    {new Date(record.created_at).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-4 text-right space-x-2">
-                    <Link
-                      href={`/dashboard/generate?id=${record.id}`}
-                      className="inline-text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium text-sm"
-                    >
-                      View
-                    </Link>
-                    <button
-                      onClick={() => handleDelete(record.id, record.company_name)}
-                      disabled={deleting === record.id}
-                      className="inline-text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium text-sm disabled:opacity-50 ml-2"
-                    >
-                      <Trash2 size={16} className="inline" />
-                    </button>
-                  </td>
-                </tr>
+        <>
+          <SearchFilterBar
+            search={search}
+            onSearchChange={setSearch}
+            sort={sort}
+            onSortChange={(value) => setSort(value as 'lastActivity' | 'outreachCount' | 'recruiterCount' | 'name')}
+            view={view}
+            onViewChange={setView}
+            sortOptions={[
+              { value: 'lastActivity', label: 'Last Activity' },
+              { value: 'outreachCount', label: 'Most Emails' },
+              { value: 'recruiterCount', label: 'Most Recruiters' },
+              { value: 'name', label: 'Name A-Z' }
+            ]}
+          />
+
+          {view === 'grid' ? (
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+              initial="hidden"
+              animate="visible"
+              variants={{
+                hidden: { opacity: 0 },
+                visible: {
+                  opacity: 1,
+                  transition: {
+                    staggerChildren: 0.05
+                  }
+                }
+              }}
+            >
+              {sortedCompanies.map((company) => (
+                <CompanyCard
+                  key={company.id}
+                  id={company.id}
+                  name={company.name}
+                  job_count={company.job_count}
+                  recruiter_count={company.recruiter_count}
+                  outreach_count={company.outreach_count}
+                  last_activity={company.last_activity}
+                />
               ))}
-            </tbody>
-          </table>
-        </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              className="space-y-2"
+              initial="hidden"
+              animate="visible"
+              variants={{
+                hidden: { opacity: 0 },
+                visible: {
+                  opacity: 1,
+                  transition: {
+                    staggerChildren: 0.03
+                  }
+                }
+              }}
+            >
+              {sortedCompanies.map((company) => (
+                <Link key={company.id} href={`/dashboard/history/company/${company.id}`}>
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-blue-300 dark:hover:border-blue-600 transition-all"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-slate-900 dark:text-white">{company.name}</h3>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                          {company.job_count} job{company.job_count !== 1 ? 's' : ''} • {company.outreach_count} email{company.outreach_count !== 1 ? 's' : ''} • {company.recruiter_count} recruiter{company.recruiter_count !== 1 ? 's' : ''}
+                        </p>
+                      </div>
+                    </div>
+                  </motion.div>
+                </Link>
+              ))}
+            </motion.div>
+          )}
+        </>
       )}
     </motion.div>
   );

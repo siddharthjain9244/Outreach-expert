@@ -144,6 +144,21 @@ const send = async (req, res) => {
 
     const result = await sendEmail(userId, { to, subject, body, outreachId, resumeUrl });
 
+    // Record 'sent' event if outreachId provided
+    if (outreachId) {
+      try {
+        await pool.query(
+          `INSERT INTO outreach_events (outreach_id, user_id, event_type, metadata)
+           VALUES (?, ?, 'sent', ?)`,
+          [outreachId, userId, JSON.stringify({ recipient_email: to, gmail_thread_id: result.threadId })]
+        );
+        console.log(`✅ Event tracked: sent email to ${to}`);
+      } catch (err) {
+        console.error(`❌ Failed to record sent event: ${err.message}`);
+        // Don't fail the whole request if event tracking fails
+      }
+    }
+
     res.json({
       success: true,
       messageId: result.messageId,
