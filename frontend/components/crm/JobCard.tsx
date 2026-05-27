@@ -12,7 +12,6 @@ interface JobCardProps {
   job_url: string | null;
   recruiter_count: number;
   outreach_count: number;
-  last_activity: string;
 }
 
 export default function JobCard({
@@ -22,8 +21,7 @@ export default function JobCard({
   location,
   job_url,
   recruiter_count,
-  outreach_count,
-  last_activity
+  outreach_count
 }: JobCardProps) {
   return (
     <Link href={`/dashboard/history/company/${companyId}/job/${id}`}>

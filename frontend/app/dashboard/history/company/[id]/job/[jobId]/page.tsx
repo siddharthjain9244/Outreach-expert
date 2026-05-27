@@ -37,6 +37,7 @@ interface Recruiter {
   linkedin_url?: string;
   notes?: string;
   last_contacted?: string;
+  linked_to_this_job?: boolean;
 }
 
 interface OutreachEvent {
@@ -45,16 +46,6 @@ interface OutreachEvent {
   event_type: 'generated' | 'edited' | 'regenerated' | 'version_saved' | 'version_restored' | 'sent' | 'recruiter_linked' | 'recruiter_unlinked';
   metadata?: any;
   created_at: string;
-}
-
-interface Message {
-  id: number;
-  direction: 'incoming' | 'outgoing';
-  body: string;
-  subject: string;
-  sent_at: string;
-  version_number: number;
-  type: string;
 }
 
 interface OutreachVersion {
@@ -83,11 +74,6 @@ export default function JobWorkspace() {
   const [editingRecruiter, setEditingRecruiter] = useState<Recruiter | null>(null);
   const [availableRecruiters, setAvailableRecruiters] = useState<Recruiter[]>([]);
   const [saving, setSaving] = useState(false);
-  const [expandedDescription, setExpandedDescription] = useState(false);
-  const [showConversation, setShowConversation] = useState(false);
-  const [selectedRecruiter, setSelectedRecruiter] = useState<Recruiter | null>(null);
-  const [conversationMessages, setConversationMessages] = useState<Message[]>([]);
-  const [loadingConversation, setLoadingConversation] = useState(false);
   const [showEditOutreach, setShowEditOutreach] = useState(false);
   const [editingOutreachData, setEditingOutreachData] = useState<{ subject: string; body: string } | null>(null);
   const [showSendToRecruiter, setShowSendToRecruiter] = useState(false);
@@ -99,7 +85,6 @@ export default function JobWorkspace() {
   const [expandedBodyPreview, setExpandedBodyPreview] = useState(false);
   const [sendingRecruiterId, setSendingRecruiterId] = useState<number | null>(null);
   const [sentRecruiterId, setSentRecruiterId] = useState<number | null>(null);
-  const [sending, setSending] = useState(false);
   const [showEmailTemplate, setShowEmailTemplate] = useState(false);
   const [templateRecruiter, setTemplateRecruiter] = useState<Recruiter | null>(null);
 
@@ -159,49 +144,11 @@ export default function JobWorkspace() {
     }
   };
 
-  const handleLinkRecruiter = async (recruiterId: number) => {
-    setSaving(true);
-    try {
-      const outreachId = workspace?.outreaches[0]?.id;
-      if (outreachId) {
-        await recruiterApi.link({ outreach_id: outreachId, recruiter_id: recruiterId });
-      }
-      const workspaceRes = await companyApi.getJobWorkspace(companyId, jobId);
-      const workspaceData = workspaceRes.data?.data || workspaceRes.data;
-      setWorkspace(workspaceData);
-      setShowLinkRecruiter(false);
-    } catch (err) {
-      console.error('Error linking recruiter:', err);
-      throw err;
-    } finally {
-      setSaving(false);
-    }
-  };
-
-
   const handleEditRecruiter = async (recruiter: Recruiter) => {
     setEditingRecruiter(recruiter);
     setShowAddRecruiter(true);
   };
 
-
-  const handleViewConversation = async (recruiter: Recruiter) => {
-    setSelectedRecruiter(recruiter);
-    setLoadingConversation(true);
-    try {
-      const outreachId = workspace?.outreaches[0]?.id;
-      if (outreachId) {
-        const res = await recruiterApi.getHistory(recruiter.id, outreachId);
-        setConversationMessages(res.data?.data || res.data || []);
-      }
-      setShowConversation(true);
-    } catch (err) {
-      console.error('Error fetching conversation:', err);
-      alert('Failed to load conversation');
-    } finally {
-      setLoadingConversation(false);
-    }
-  };
 
   const handleEditOutreach = () => {
     if (workspace?.outreaches[0]) {
@@ -293,7 +240,6 @@ export default function JobWorkspace() {
 
   const handleSendToNewRecruiter = async (recruiterId: number) => {
     if (!workspace?.outreaches[0]) return;
-    setSending(true);
     setSendingRecruiterId(recruiterId);
     try {
       await recruiterApi.link({
@@ -686,7 +632,6 @@ export default function JobWorkspace() {
                   {workspace.recruiters.filter(r => r.linked_to_this_job && r.last_contacted).map((recruiter) => (
                     <div key={recruiter.id} onClick={() => { setTemplateRecruiter(recruiter); setShowEmailTemplate(true); }} className="cursor-pointer">
                       <RecruiterCard
-                        id={recruiter.id}
                         name={recruiter.name}
                         email={recruiter.email}
                         title={recruiter.title}
@@ -736,7 +681,6 @@ export default function JobWorkspace() {
                   {workspace.recruiters.filter(r => r.linked_to_this_job && !r.last_contacted).map((recruiter) => (
                     <div key={recruiter.id} onClick={() => { setTemplateRecruiter(recruiter); setShowEmailTemplate(true); }} className="cursor-pointer">
                       <RecruiterCard
-                        id={recruiter.id}
                         name={recruiter.name}
                         email={recruiter.email}
                         title={recruiter.title}
@@ -786,7 +730,6 @@ export default function JobWorkspace() {
                   {workspace.recruiters.filter(r => !r.linked_to_this_job).map((recruiter) => (
                     <div key={recruiter.id} onClick={() => { setTemplateRecruiter(recruiter); setShowEmailTemplate(true); }} className="cursor-pointer">
                       <RecruiterCard
-                        id={recruiter.id}
                         name={recruiter.name}
                         email={recruiter.email}
                         title={recruiter.title}
@@ -1131,83 +1074,6 @@ export default function JobWorkspace() {
                     </motion.div>
                   )}
                 </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {showConversation && selectedRecruiter && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-            onClick={() => setShowConversation(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-slate-800 rounded-lg max-w-2xl w-full max-h-[80vh] overflow-y-auto"
-            >
-              <div className="sticky top-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 p-4 flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
-                  Conversation with {selectedRecruiter.name}
-                </h3>
-                <button
-                  onClick={() => setShowConversation(false)}
-                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded transition-colors"
-                >
-                  <X size={20} className="text-slate-600 dark:text-slate-400" />
-                </button>
-              </div>
-
-              <div className="p-4 space-y-4">
-                {loadingConversation ? (
-                  <div className="flex justify-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                  </div>
-                ) : conversationMessages.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-slate-600 dark:text-slate-400">No messages yet</p>
-                  </div>
-                ) : (
-                  conversationMessages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`p-3 rounded ${
-                        msg.direction === 'outgoing'
-                          ? 'bg-blue-50 dark:bg-blue-900/20 ml-12'
-                          : 'bg-slate-100 dark:bg-slate-700 mr-12'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                          {msg.direction === 'outgoing' ? 'You sent' : 'Received'}
-                        </span>
-                        <span className="text-xs text-slate-500 dark:text-slate-500">
-                          {new Date(msg.sent_at).toLocaleString()}
-                        </span>
-                      </div>
-                      {msg.subject && (
-                        <p className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                          Subject: {msg.subject}
-                        </p>
-                      )}
-                      <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">
-                        {msg.body}
-                      </p>
-                      {msg.version_number > 0 && (
-                        <span className="text-xs text-slate-500 dark:text-slate-500 mt-2 block">
-                          Version {msg.version_number}
-                        </span>
-                      )}
-                    </div>
-                  ))
-                )}
               </div>
             </motion.div>
           </motion.div>

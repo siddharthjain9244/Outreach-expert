@@ -139,7 +139,6 @@ export default function HistoryPage() {
                   job_count={company.job_count}
                   recruiter_count={company.recruiter_count}
                   outreach_count={company.outreach_count}
-                  last_activity={company.last_activity}
                 />
               ))}
             </motion.div>

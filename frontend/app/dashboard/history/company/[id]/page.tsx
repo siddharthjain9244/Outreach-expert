@@ -149,7 +149,6 @@ export default function CompanyWorkspace() {
                 job_url={job.job_url}
                 recruiter_count={job.recruiter_count}
                 outreach_count={job.outreach_count}
-                last_activity={job.last_activity}
               />
             ))}
           </motion.div>

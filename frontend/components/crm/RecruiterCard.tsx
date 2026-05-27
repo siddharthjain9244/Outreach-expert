@@ -5,7 +5,6 @@ import { Mail, Edit2, Link as LinkIcon, CheckCircle2, Clock } from 'lucide-react
 import InitialsAvatar from './InitialsAvatar';
 
 interface RecruiterCardProps {
-  id: number;
   name: string;
   email?: string;
   title?: string;
@@ -15,7 +14,6 @@ interface RecruiterCardProps {
 }
 
 export default function RecruiterCard({
-  id,
   name,
   email,
   title,

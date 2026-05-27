@@ -10,7 +10,6 @@ interface CompanyCardProps {
   job_count: number;
   recruiter_count: number;
   outreach_count: number;
-  last_activity: string;
 }
 
 export default function CompanyCard({
@@ -18,8 +17,7 @@ export default function CompanyCard({
   name,
   job_count,
   recruiter_count,
-  outreach_count,
-  last_activity
+  outreach_count
 }: CompanyCardProps) {
   return (
     <Link href={`/dashboard/history/company/${id}`}>
