@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { companyApi, recruiterApi } from '@/lib/api';
+import { companyApi, recruiterApi, outreachApi } from '@/lib/api';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -98,21 +98,8 @@ export default function JobWorkspace() {
         // Fetch versions for the first outreach
         if (workspaceData?.outreaches?.[0]?.id) {
           try {
-            const versionsRes = await fetch(
-              `http://localhost:5000/api/outreach/history/${workspaceData.outreaches[0].id}/versions`,
-              {
-                headers: {
-                  'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-                }
-              }
-            );
-            if (!versionsRes.ok) {
-              console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
-              setVersions([]);
-              return;
-            }
-            const versionsData = await versionsRes.json();
-            setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+            const versionsRes = await outreachApi.getVersions(workspaceData.outreaches[0].id);
+            setVersions(Array.isArray(versionsRes.data) ? versionsRes.data : []);
           } catch (err) {
             console.error('Failed to fetch versions:', err);
             setVersions([]);
@@ -170,35 +157,20 @@ export default function JobWorkspace() {
     if (!editingOutreachData || !workspace?.outreaches[0]) return;
     setSaving(true);
     try {
-      await fetch(`http://localhost:5000/api/outreach/history/${workspace.outreaches[0].id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-        },
-        body: JSON.stringify({
-          emailSubject: editingOutreachData.subject,
-          emailBody: editingOutreachData.body
-        })
+      await outreachApi.updateEmail(workspace.outreaches[0].id, {
+        emailSubject: editingOutreachData.subject,
+        emailBody: editingOutreachData.body
       });
       const workspaceRes = await companyApi.getJobWorkspace(companyId, jobId);
       const workspaceData = workspaceRes.data?.data || workspaceRes.data;
       setWorkspace(workspaceData);
 
       // Fetch updated versions
-      const versionsRes = await fetch(
-        `http://localhost:5000/api/outreach/history/${workspace.outreaches[0].id}/versions`,
-        {
-          headers: {
-            'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-          }
-        }
-      );
-      if (versionsRes.ok) {
-        const versionsData = await versionsRes.json();
-        setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
-      } else {
-        console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+      try {
+        const versionsRes = await outreachApi.getVersions(workspace.outreaches[0].id);
+        setVersions(Array.isArray(versionsRes.data) ? versionsRes.data : []);
+      } catch (err) {
+        console.error('Failed to fetch versions:', err);
       }
 
       setShowEditOutreach(false);
@@ -215,32 +187,17 @@ export default function JobWorkspace() {
     if (!workspace?.outreaches[0]) return;
     setRegenerating(true);
     try {
-      await fetch(`http://localhost:5000/api/outreach/regenerate/${workspace.outreaches[0].id}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-        },
-        body: JSON.stringify({})
-      });
+      await outreachApi.regenerate(workspace.outreaches[0].id);
       const workspaceRes = await companyApi.getJobWorkspace(companyId, jobId);
       const workspaceData = workspaceRes.data?.data || workspaceRes.data;
       setWorkspace(workspaceData);
 
       // Fetch updated versions
-      const versionsRes = await fetch(
-        `http://localhost:5000/api/outreach/history/${workspace.outreaches[0].id}/versions`,
-        {
-          headers: {
-            'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-          }
-        }
-      );
-      if (versionsRes.ok) {
-        const versionsData = await versionsRes.json();
-        setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
-      } else {
-        console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+      try {
+        const versionsRes = await outreachApi.getVersions(workspace.outreaches[0].id);
+        setVersions(Array.isArray(versionsRes.data) ? versionsRes.data : []);
+      } catch (err) {
+        console.error('Failed to fetch versions:', err);
       }
 
       alert('Outreach regenerated successfully!');
@@ -297,35 +254,20 @@ export default function JobWorkspace() {
     if (!selectedVersion || !workspace?.outreaches[0]) return;
     setSaving(true);
     try {
-      await fetch(`http://localhost:5000/api/outreach/history/${workspace.outreaches[0].id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-        },
-        body: JSON.stringify({
-          emailSubject: selectedVersion.email_subject,
-          emailBody: selectedVersion.email_body
-        })
+      await outreachApi.updateEmail(workspace.outreaches[0].id, {
+        emailSubject: selectedVersion.email_subject,
+        emailBody: selectedVersion.email_body
       });
       const workspaceRes = await companyApi.getJobWorkspace(companyId, jobId);
       const workspaceData = workspaceRes.data?.data || workspaceRes.data;
       setWorkspace(workspaceData);
 
       // Fetch updated versions
-      const versionsRes = await fetch(
-        `http://localhost:5000/api/outreach/history/${workspace.outreaches[0].id}/versions`,
-        {
-          headers: {
-            'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-          }
-        }
-      );
-      if (versionsRes.ok) {
-        const versionsData = await versionsRes.json();
-        setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
-      } else {
-        console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+      try {
+        const versionsRes = await outreachApi.getVersions(workspace.outreaches[0].id);
+        setVersions(Array.isArray(versionsRes.data) ? versionsRes.data : []);
+      } catch (err) {
+        console.error('Failed to fetch versions:', err);
       }
 
       setShowVersionDetail(false);
@@ -344,35 +286,17 @@ export default function JobWorkspace() {
     if (!selectedVersion || !workspace?.outreaches[0]) return;
     setSaving(true);
     try {
-      await fetch(
-        `http://localhost:5000/api/outreach/history/${workspace.outreaches[0].id}/restore/${selectedVersion.id}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-          },
-          body: JSON.stringify({})
-        }
-      );
+      await outreachApi.restoreVersion(workspace.outreaches[0].id, selectedVersion.id);
       const workspaceRes = await companyApi.getJobWorkspace(companyId, jobId);
       const workspaceData = workspaceRes.data?.data || workspaceRes.data;
       setWorkspace(workspaceData);
 
       // Fetch updated versions
-      const versionsRes = await fetch(
-        `http://localhost:5000/api/outreach/history/${workspace.outreaches[0].id}/versions`,
-        {
-          headers: {
-            'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('coldreach_token') : ''}`
-          }
-        }
-      );
-      if (versionsRes.ok) {
-        const versionsData = await versionsRes.json();
-        setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
-      } else {
-        console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+      try {
+        const versionsRes = await outreachApi.getVersions(workspace.outreaches[0].id);
+        setVersions(Array.isArray(versionsRes.data) ? versionsRes.data : []);
+      } catch (err) {
+        console.error('Failed to fetch versions:', err);
       }
 
       setShowVersionDetail(false);
