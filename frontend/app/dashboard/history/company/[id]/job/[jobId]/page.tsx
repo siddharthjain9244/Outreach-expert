@@ -106,10 +106,16 @@ export default function JobWorkspace() {
                 }
               }
             );
+            if (!versionsRes.ok) {
+              console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+              setVersions([]);
+              return;
+            }
             const versionsData = await versionsRes.json();
             setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
           } catch (err) {
             console.error('Failed to fetch versions:', err);
+            setVersions([]);
           }
         }
       } catch (err) {
@@ -188,8 +194,12 @@ export default function JobWorkspace() {
           }
         }
       );
-      const versionsData = await versionsRes.json();
-      setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+      if (versionsRes.ok) {
+        const versionsData = await versionsRes.json();
+        setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+      } else {
+        console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+      }
 
       setShowEditOutreach(false);
       setEditingOutreachData(null);
@@ -226,8 +236,12 @@ export default function JobWorkspace() {
           }
         }
       );
-      const versionsData = await versionsRes.json();
-      setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+      if (versionsRes.ok) {
+        const versionsData = await versionsRes.json();
+        setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+      } else {
+        console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+      }
 
       alert('Outreach regenerated successfully!');
     } catch (err) {
@@ -307,8 +321,12 @@ export default function JobWorkspace() {
           }
         }
       );
-      const versionsData = await versionsRes.json();
-      setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+      if (versionsRes.ok) {
+        const versionsData = await versionsRes.json();
+        setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+      } else {
+        console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+      }
 
       setShowVersionDetail(false);
       setSelectedVersion(null);
@@ -350,8 +368,12 @@ export default function JobWorkspace() {
           }
         }
       );
-      const versionsData = await versionsRes.json();
-      setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+      if (versionsRes.ok) {
+        const versionsData = await versionsRes.json();
+        setVersions(Array.isArray(versionsData) ? versionsData : versionsData.data || []);
+      } else {
+        console.error('Failed to fetch versions:', versionsRes.status, versionsRes.statusText);
+      }
 
       setShowVersionDetail(false);
       setSelectedVersion(null);
