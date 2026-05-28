@@ -144,16 +144,23 @@ ${newsSummary || 'No recent news available'}
 
 EMAIL REQUIREMENTS:
 
-1. Generate a concise email subject (max 8 words)
+1. Generate:
+- concise email subject 
+- professional outreach body
+
+2. Subject line: 
+- maximum 8 words 
+- recruiter friendly 
+- role-focused
 
 Good examples:
 - Interested in Backend Engineer Role
 - Application for ${targetRole || 'Open Role'}
 - Backend Engineer | 3+ YOE
 
-2. Email body should be 160-200 words maximum.
+3. Email body should be 160-200 words maximum.
 
-3. Email structure:
+4. Email structure:
 - greeting
 - short self introduction
 - strongest relevant experience/skills that match the job posting
@@ -166,46 +173,104 @@ Good examples:
   - Include phone number if available
   - Include LinkedIn URL if available (as clickable link or full URL)
 
-4. Job URL Reference (IMPORTANT):
+5. Job URL Reference (IMPORTANT):
 ${jobUrl ? `- Job posting URL: ${jobUrl}\n- Include this URL in the email for recruiter reference\n- Add it naturally in CTA or closing remarks` : '- No job URL available, reference the role based on job description'}
 - This helps recruiter understand which position you are applying for
 
-4. Tone:
+==================================================
+TECHNICAL PERSONALIZATION RULES
+==================================================
+
+The email MUST clearly communicate:
+- years of experience
+- strongest technical stack
+- backend/frontend/cloud expertise
+- engineering ownership
+- scalable systems experience
+- technologies matching the job description
+
+IMPORTANT:
+Recruiter should instantly understand:
+- what candidate specializes in
+- technical seniority
+- strongest engineering strengths
+- why candidate fits the role
+
+==================================================
+SKILL MATCHING RULES
+==================================================
+
+1. Extract key technologies from the job description.
+
+2. Match them against candidate resume.
+
+3. Naturally include overlapping technologies.
+
+4. Mention only relevant technologies.
+
+5. Never dump large skill lists.
+
+GOOD:
+"I have spent the last 3+ years building scalable backend systems using Node.js, TypeScript, PostgreSQL, Redis, and AWS."
+
+BAD:
+"JavaScript, TypeScript, React, Node.js, MongoDB, PostgreSQL, Docker, Redis, AWS, Git..."
+
+==================================================
+EXPERIENCE HIGHLIGHTING
+==================================================
+
+If resume includes:
+- scalability work
+- production systems
+- distributed systems
+- cloud infrastructure
+- performance optimization
+- architecture ownership
+- leadership
+- platform engineering
+
+mention them naturally in concise recruiter-friendly language.
+
+Example:
+"My recent work has focused on scalable microservices, distributed APIs, and cloud-native deployments on AWS."
+
+6. Tone:
 - confident but humble
 - professional but human
 - concise
 
-5. Signature Block:
+7. Signature Block:
 - Must include candidate name
 - Add phone number if available
 - If LinkedIn URL exists, include it in signature (e.g., "LinkedIn: [URL]" or as a plain URL)
 - Keep signature concise and professional
 - This helps recruiters reach out directly through preferred channels
 
-6. Avoid:
+8. Avoid:
 - "Hope you are doing well"
 - "I came across this amazing opportunity"
 - overly formal language
 - buzzword stuffing
 - fake excitement
 
-7. Job URL in Email:
+9. Job URL in Email:
 ${jobUrl ? `- MUST include the job URL: ${jobUrl}
 - Include it in the call-to-action or closing remarks
 - Format: "Looking forward to discussing how I can contribute to this role: ${jobUrl}"
 - This is critical for recruiter reference` : '- Reference the job posting naturally if job URL is not available'}
 
-8. Personalization priority:
+10. Personalization priority:
 Priority 1: role fit
 Priority 2: candidate experience
 Priority 3: company/news relevance
 
-9. If no company news exists:
+11. If no company news exists:
 skip naturally.
 
-10. Never invent experience or skills not present in candidate profile.
+12. Never invent experience or skills not present in candidate profile.
 
-11. Return ONLY valid JSON in EXACT format:
+13. Return ONLY valid JSON in EXACT format:
 
 {
   "subject": "string",
