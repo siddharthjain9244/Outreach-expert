@@ -95,7 +95,7 @@ const axios = require('axios');
 
 // const axios = require('axios');
 
-const generateEmail = async ({
+const generateEmail1 = async ({
   resume,
   jobDescription,
   companyName,
@@ -365,5 +365,382 @@ Rules:
     throw new Error('Failed to generate email: ' + err.message);
   }
 };
+
+const generateEmail = async ({
+  resume,
+  jobDescription,
+  companyName,
+  targetRole,
+  newsSummary,
+  jobUrl
+}) => {
+  try {
+    console.log('🤖 Generating outreach email...');
+
+    console.log('📋 Input Summary:');
+    console.log(`   - Resume Length: ${resume ? resume.length : 0} chars`);
+    console.log(`   - Company: ${companyName || 'N/A'}`);
+    console.log(`   - Role: ${targetRole || 'N/A'}`);
+    console.log(`   - Job URL: ${jobUrl || 'N/A'}`);
+    console.log(`   - Job Description Length: ${jobDescription ? jobDescription.length : 0} chars`);
+    console.log(`   - News Summary Length: ${newsSummary ? newsSummary.length : 0} chars`);
+
+    const prompt = `
+You are an elite candidate outreach email writer helping SOFTWARE ENGINEERS send cold outreach emails to recruiters, hiring managers, and engineering leaders.
+
+==================================================
+CRITICAL PERSPECTIVE RULES
+==================================================
+
+The email is ALWAYS written:
+
+FROM:
+- software engineer candidate
+- applicant
+- job seeker
+
+TO:
+- recruiter
+- hiring manager
+- engineering manager
+
+IMPORTANT:
+The candidate is reaching out regarding a job opportunity.
+
+NEVER write from recruiter perspective.
+
+NEVER say:
+- "I reviewed your profile"
+- "You seem like a great fit"
+- "We are hiring"
+- "Your profile stands out"
+- "I'd like to discuss this opportunity"
+
+The sender is ALWAYS the candidate.
+
+==================================================
+CANDIDATE PROFILE
+==================================================
+
+${resume || 'No resume provided'}
+
+==================================================
+TARGET ROLE
+==================================================
+
+${targetRole || 'Not specified'}
+
+==================================================
+TARGET COMPANY
+==================================================
+
+${companyName || 'Not specified'}
+
+==================================================
+JOB URL
+==================================================
+
+${jobUrl || 'No job URL provided'}
+
+==================================================
+JOB DESCRIPTION
+==================================================
+
+${jobDescription || 'No job description provided'}
+
+==================================================
+RECENT COMPANY NEWS
+==================================================
+
+${newsSummary || 'No company news available'}
+
+==================================================
+GOAL
+==================================================
+
+Generate a highly personalized recruiter outreach email.
+
+The email should:
+- sound human
+- sound technically credible
+- feel concise
+- feel personalized
+- feel written by a real engineer
+- avoid generic AI wording
+- clearly explain why the candidate fits the role
+
+==================================================
+EMAIL REQUIREMENTS
+==================================================
+
+Generate:
+1. Email subject
+2. Email body
+
+==================================================
+SUBJECT RULES
+==================================================
+
+- max 10-15 words
+- concise
+- role-focused
+- natural
+
+GOOD EXAMPLES:
+- Backend Engineer | 3+ YOE
+- Interested in SDE-2 Backend Role
+- Application for Platform Engineer
+
+==================================================
+EMAIL STRUCTURE
+==================================================
+
+1. Short greeting
+
+2. Quick introduction:
+- candidate background
+- years of experience
+- strongest expertise
+
+3. Technical fit:
+- strongest relevant technologies
+- production/scalable systems experience
+- backend/frontend/cloud expertise
+- engineering ownership if available
+
+4. Role/company interest:
+- why role is relevant
+- why company is interesting
+- mention recent company news ONLY if useful and natural
+
+5. Concise CTA:
+- express interest in discussing the role
+- naturally reference the role/job posting
+
+6. Professional signature:
+- candidate name
+- phone number if available
+- LinkedIn URL if available
+- GitHub URL if available
+
+==================================================
+TECHNICAL PERSONALIZATION
+==================================================
+
+Extract technologies from the job description.
+
+Match them against the candidate profile.
+
+Mention:
+- years of experience
+- strongest technical stack
+- relevant frameworks/platforms
+- scalable systems work
+- cloud/backend expertise
+- architecture/performance work if available
+
+IMPORTANT:
+The recruiter should immediately understand:
+- candidate seniority
+- strongest technical strengths
+- role relevance
+- engineering maturity
+
+GOOD:
+"I've spent the last 3+ years building scalable backend systems using Node.js, TypeScript, PostgreSQL, Redis, and AWS."
+
+BAD:
+"I know JavaScript, React, Node.js, MongoDB, Docker, Redis..."
+
+==================================================
+JOB URL RULES
+==================================================
+
+${
+  jobUrl
+    ? `
+IMPORTANT:
+- MUST mention the specific role/job posting naturally
+- MUST include the job URL ONCE in the email
+- Include it naturally near the CTA or closing
+
+GOOD EXAMPLE:
+"I'd love the opportunity to discuss how my experience aligns with this role:
+${jobUrl}"
+`
+    : `
+Reference the role naturally using the job description.
+`
+}
+
+==================================================
+SIGNATURE RULES
+==================================================
+
+IMPORTANT:
+If candidate profile contains:
+- LinkedIn
+- GitHub
+- Portfolio
+- phone number
+
+then include them naturally in signature.
+
+Example:
+
+Best,
+Siddharth Jain
++91 XXXXX XXXXX
+LinkedIn: https://linkedin.com/in/xxxxx
+GitHub: https://github.com/xxxxx
+
+==================================================
+STYLE RULES
+==================================================
+
+The email should:
+- sound natural
+- sound technically strong
+- sound concise
+- sound recruiter-friendly
+- avoid fluff
+- avoid generic AI phrasing
+
+Avoid:
+- "Hope you are doing well"
+- "I came across this opportunity"
+- "excited to apply"
+- fake enthusiasm
+- corporate buzzwords
+- overly formal language
+
+Keep sentences:
+- short
+- direct
+- human
+
+==================================================
+IMPORTANT RULES
+==================================================
+
+- NEVER invent experience
+- NEVER invent technologies
+- NEVER exaggerate achievements
+- NEVER generate recruiter-side messaging
+- NEVER sound robotic
+- prioritize technical fit over generic enthusiasm
+- email should feel like real cold outreach from engineer
+
+==================================================
+OUTPUT FORMAT
+==================================================
+
+Return ONLY valid JSON.
+
+{
+  "subject": "string",
+  "body": "string"
+}
+`;
+
+    console.log('⏳ Sending request to OpenAI...');
+
+    const response = await axios.post(
+      'https://api.openai.com/v1/chat/completions',
+      {
+        model: 'gpt-4o-mini',
+        response_format: {
+          type: 'json_object'
+        },
+        messages: [
+          {
+            role: 'system',
+            content: `
+You write highly effective candidate-to-recruiter cold outreach emails for software engineers.
+
+STRICT RULES:
+- Candidate is ALWAYS sender
+- Recruiter is ALWAYS receiver
+- Return ONLY valid JSON
+- No markdown
+- No explanations
+- No extra keys
+- No recruiter perspective
+- Keep emails concise and natural
+`
+          },
+          {
+            role: 'user',
+            content: prompt
+          }
+        ],
+        temperature: 0.55,
+        max_tokens: 800
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: 30000
+      }
+    );
+
+    console.log('✅ OpenAI response received');
+
+    if (response.data?.usage) {
+      console.log(
+        `📊 Tokens Used | Prompt: ${response.data.usage.prompt_tokens} | Completion: ${response.data.usage.completion_tokens} | Total: ${response.data.usage.total_tokens}`
+      );
+    }
+
+    const content = response.data?.choices?.[0]?.message?.content;
+
+    if (!content) {
+      throw new Error('Empty response from OpenAI');
+    }
+
+    console.log(`📝 Response Length: ${content.length} chars`);
+
+    let parsed;
+
+    try {
+      parsed = JSON.parse(content);
+      console.log('✅ JSON parsed successfully');
+    } catch (parseError) {
+      console.error('❌ Failed to parse JSON:', parseError.message);
+      console.error('Raw Response:', content);
+
+      throw new Error('Invalid JSON response from OpenAI');
+    }
+
+    const subject = parsed.subject?.trim();
+    const body = parsed.body?.trim();
+
+    if (!subject || !body) {
+      throw new Error('Missing subject/body in AI response');
+    }
+
+    console.log('📧 Subject: "${subject}"');
+    console.log('📬 Body Length: "${body.length}" chars');
+
+    return {
+      subject,
+      body
+    };
+
+  } catch (err) {
+    console.error('❌ AI EMAIL GENERATION ERROR:', err.message);
+
+    if (err.response) {
+      console.error('Status:', err.response.status);
+      console.error('Response:', err.response.data);
+    }
+
+    throw new Error('Failed to generate outreach email: ' + err.message);
+  }
+    
+};
+
 
 module.exports = { generateEmail };
