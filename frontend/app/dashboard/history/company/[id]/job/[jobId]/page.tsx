@@ -680,7 +680,7 @@ export default function JobWorkspace() {
                         email={recruiter.email}
                         title={recruiter.title}
                         linkedin_url={recruiter.linkedin_url}
-                        last_contacted={recruiter.last_contacted}
+                        last_contacted={undefined}
                         onEdit={() => handleEditRecruiter(recruiter)}
                       />
                     </div>
@@ -1106,7 +1106,7 @@ export default function JobWorkspace() {
                 {/* Status Badge */}
                 <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-700">
                   <div>
-                    {templateRecruiter.last_contacted ? (
+                    {templateRecruiter?.linked_to_this_job && templateRecruiter?.last_contacted ? (
                       <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-full border border-emerald-200 dark:border-emerald-800 w-fit">
                         <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
                         <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
@@ -1132,7 +1132,7 @@ export default function JobWorkspace() {
                     >
                       Close
                     </button>
-                    {!templateRecruiter.last_contacted && (
+                    {!templateRecruiter?.linked_to_this_job && (
                       <button
                         onClick={() => {
                           setShowEmailTemplate(false);
